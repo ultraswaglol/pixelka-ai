@@ -1,0 +1,125 @@
+<!-- 1. Добавляем "xmlns:tools" -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Разрешение на доступ в Интернет -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Yandex Ads: Требуется для получения более релевантной рекламы -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+
+    <!-- Разрешения на доступ к хранилищу -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+
+    <!-- Разрешение на запись аудио -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Разрешение на изменение настроек аудио (часто нужно для flutter_sound) -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+
+    <!-- Разрешения Bluetooth (для аудиоустройств) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <!-- Для Android 12 (API 31) и выше -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- 👇👇 НОВЫЕ РАЗРЕШЕНИЯ ДЛЯ УВЕДОМЛЕНИЙ 👇👇 -->
+    <!-- Чтобы уведомления работали после перезагрузки телефона -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Для вибрации при уведомлении -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Обязательно для Android 13 (API 33)+ чтобы показывать уведомления -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Обязательно для точного планирования времени (таймер на 5 дней) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+
+    <application
+        android:label="Pixelka AI"
+        android:name="${applicationName}"
+        android:icon="@mipmap/launcher_icon"
+        android:requestLegacyExternalStorage="true"
+        android:usesCleartextTraffic="true"> <!-- Yandex Ads: Добавлено для работы некоторых сетей медиации -->
+        
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+
+        <!-- Yandex Ads: AD_UNIT_ID -->
+        <meta-data
+            android:name="com.yandex.mobile.ads.AD_UNIT_ID"
+            android:value="R-M-DEMO-rewarded-client-side-rtb"/> 
+            
+        <!-- Yandex Ads: AdMob mediation config (if needed) -->
+        <!--
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX"/>
+        -->
+
+        <!-- 
+          Yandex Ads: ОБЯЗАТЕЛЬНАЯ АКТИВНОСТЬ ДЛЯ ПОКАЗА РЕКЛАМЫ (ФИКС КРЭША)
+          (Добавлен 'tools:replace' для решения конфликта слияния)
+        -->
+        <activity
+            android:name="com.yandex.mobile.ads.common.AdActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:hardwareAccelerated="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            tools:replace="android:configChanges, android:theme" />
+
+    </application>
+
+    <!-- Queries: Разрешения на видимость других пакетов (для url_launcher и т.д.) -->
+        <queries>
+        <!-- Для обработки текста (оставляем) -->
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+        
+        <!-- Для открытия https ссылок в браузере (оставляем) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+
+        <!-- 
+          👇👇 ВОТ НОВЫЙ ФИКС 👇👇
+          Разрешение "видеть" приложение Telegram по его схеме
+        -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="tg" />
+        </intent>
+        
+        <!-- Разрешение "видеть" приложение Telegram по его ID пакета -->
+        <package android:name="org.telegram.messenger" />
+
+    </queries>
+</manifest>

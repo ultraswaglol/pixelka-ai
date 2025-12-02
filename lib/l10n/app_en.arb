@@ -1,0 +1,564 @@
+{
+  "@@locale": "en",
+  "appTitle": "Pixelka AI",
+  "@appTitle": {
+    "description": "The main title of the application"
+  },
+  "today": "Today",
+  "@today": {
+    "description": "Date separator text for today"
+  },
+  "yesterday": "Yesterday",
+  "@yesterday": {
+    "description": "Date separator text for yesterday"
+  },
+  "chats": "Chats",
+  "@chats": {
+    "description": "Title for the chat drawer header"
+  },
+  "newChat": "New Chat",
+  "@newChat": {
+    "description": "Button text to create a new chat"
+  },
+  "deleteChatTitle": "Delete chat?",
+  "@deleteChatTitle": {
+    "description": "Title for the delete chat confirmation dialog"
+  },
+  "deleteChatContent": "This action cannot be undone.",
+  "@deleteChatContent": {
+    "description": "Content for the delete chat confirmation dialog"
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button text for canceling an action"
+  },
+  "delete": "Delete",
+  "@delete": {
+    "description": "Button text for confirming deletion"
+  },
+  "askMeAnything": "Ask me anything...",
+  "@askMeAnything": {
+    "description": "Hint text in the chat input field"
+  },
+  "recordingTooShort": "Recording is too short",
+  "@recordingTooShort": {
+    "description": "Snackbar message when a voice recording is too short"
+  },
+  "cancelRecording": "Cancel",
+  "@cancelRecording": {
+    "description": "Text shown when swiping to cancel a recording"
+  },
+  "swipeToCancel": "  <  Swipe to cancel",
+  "@swipeToCancel": {
+    "description": "Hint text for canceling a voice recording"
+  },
+  "profileTitle": "Profile and Sync",
+  "@profileTitle": {
+    "description": "App bar title for the profile page"
+  },
+  "refreshData": "Refresh data",
+  "@refreshData": {
+    "description": "Tooltip for the refresh button on profile page"
+  },
+  "refreshDataMessage": "Updating data...",
+  "@refreshDataMessage": {
+    "description": "Snackbar message when refreshing data"
+  },
+  "yourAppId": "Your App ID",
+  "@yourAppId": {
+    "description": "Title for the App ID card"
+  },
+  "yourAppIdSubtitle": "This is your unique ID in the Pixelka system.",
+  "@yourAppIdSubtitle": {
+    "description": "Subtitle for the App ID card"
+  },
+  "loading": "Loading...",
+  "@loading": {
+    "description": "Generic loading text"
+  },
+  "errorLoadingData": "Failed to load data.",
+  "@errorLoadingData": {
+    "description": "Error message when data loading fails"
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Title for the settings card"
+  },
+  "voiceResponses": "Voice Responses",
+  "@voiceResponses": {
+    "description": "Title for the voice response switch"
+  },
+  "voiceResponsesSubtitle": "The bot will respond with voice instead of text",
+  "@voiceResponsesSubtitle": {
+    "description": "Subtitle for the voice response switch"
+  },
+  "yourSubscription": "Your Subscription",
+  "@yourSubscription": {
+    "description": "Title for the subscription card"
+  },
+  "plan": "Plan:",
+  "@plan": {
+    "description": "Label for subscription plan"
+  },
+  "requestsUsed": "Requests used:",
+  "@requestsUsed": {
+    "description": "Label for requests used (Free plan)"
+  },
+  "imageGenerations": "Image generations:",
+  "@imageGenerations": {
+    "description": "Label for image generations used"
+  },
+  "activeUntil": "Active until:",
+  "@activeUntil": {
+    "description": "Label for subscription end date"
+  },
+  "manageSubscription": "Manage Subscription",
+  "@manageSubscription": {
+    "description": "Button text to manage subscription"
+  },
+  "buySubscription": "Buy Subscription",
+  "@buySubscription": {
+    "description": "Button text to buy subscription"
+  },
+  "buyLimitReset": "Buy generation limit reset",
+  "@buyLimitReset": {
+    "description": "Button text to buy a limit reset"
+  },
+  "watchAd": "+1 generation (Watch Ad  )",
+  "@watchAd": {
+    "description": "Button text to watch an ad for rewards (Basic plan)"
+  },
+  "watchAdFree": "+10 requests (Watch Ad )",
+  "@watchAdFree": {
+    "description": "Button text to watch an ad for rewards (Free plan)"
+  },
+  "telegramLink": "Telegram Link",
+  "@telegramLink": {
+    "description": "Title for the Telegram link card"
+  },
+  "telegramLinkSubtitle": "If you missed this step on first login, you can link accounts now.",
+  "@telegramLinkSubtitle": {
+    "description": "Subtitle for the Telegram link card"
+  },
+  "getNewCode": "Get new code",
+  "@getNewCode": {
+    "description": "Button text to refresh the Telegram connection code"
+  },
+  "referralSystem": "Referral System",
+  "@referralSystem": {
+    "description": "Title for the referral card"
+  },
+  "yourBalance": "Your balance:",
+  "@yourBalance": {
+    "description": "Label for referral balance"
+  },
+  "yourReferralCode": "Your referral code:",
+  "@yourReferralCode": {
+    "description": "Label for the user's referral code"
+  },
+  "yourReferralLink": "Your referral link:",
+  "@yourReferralLink": {
+    "description": "Label for the user's referral link"
+  },
+  "copiedToClipboard": "Copied to clipboard!",
+  "@copiedToClipboard": {
+    "description": "Snackbar message when text is copied"
+  },
+  "haveReferralCode": "Have a referral code?",
+  "@haveReferralCode": {
+    "description": "Title for the apply referral code section"
+  },
+  "enterFriendCode": "Enter friend's code",
+  "@enterFriendCode": {
+    "description": "Hint text for referral code input"
+  },
+  "apply": "Apply",
+  "@apply": {
+    "description": "Button text to apply a referral code"
+  },
+  "pleaseEnterCode": "Please enter a referral code",
+  "@pleaseEnterCode": {
+    "description": "Error message if referral code is empty"
+  },
+  "connectAccountTitle": "Link your account",
+  "@connectAccountTitle": {
+    "description": "Title for the Connect Telegram page"
+  },
+  "connectAccountSubtitle": "To sync chat history, send this code to the @pixelkaai_bot in Telegram:",
+  "@connectAccountSubtitle": {
+    "description": "Subtitle for the Connect Telegram page"
+  },
+  "commandCopied": "Bot command copied!",
+  "@commandCopied": {
+    "description": "Snackbar message when Telegram command is copied"
+  },
+  "commandSentContinue": "I sent the code, continue",
+  "@commandSentContinue": {
+    "description": "Button text on Connect Telegram page"
+  },
+  "skip": "Skip",
+  "@skip": {
+    "description": "Button text to skip an action"
+  },
+  "errorImageURLMissing": "Error: Image URL is missing",
+  "@errorImageURLMissing": {
+    "description": "Error message when an image URL is null or empty"
+  },
+  "errorRequestAccessGallery": "Error requesting gallery access",
+  "@errorRequestAccessGallery": {
+    "description": "Error message when gallery permission fails"
+  },
+  "permissionNotGranted": "Permission to save not granted",
+  "@permissionNotGranted": {
+    "description": "Error message when gallery permission is denied"
+  },
+  "downloadingImage": "Downloading image...",
+  "@downloadingImage": {
+    "description": "Snackbar message when image download starts"
+  },
+  "imageSavedToGallery": "Image saved to gallery!",
+  "@imageSavedToGallery": {
+    "description": "Success message when image is saved"
+  },
+  "errorDownloading": "Download error",
+  "@errorDownloading": {
+    "description": "Error message when image download fails (e.g., 404)"
+  },
+  "errorSaving": "Save error",
+  "@errorSaving": {
+    "description": "Error message when saving image to gallery fails"
+  },
+  "errorLinkEmpty": "Error: Link is empty",
+  "@errorLinkEmpty": {
+    "description": "Error message when a URL link is null or empty"
+  },
+  "errorCouldNotLaunchLink": "Could not launch link",
+  "@errorCouldNotLaunchLink": {
+    "description": "Error message when url_launcher fails to open a link"
+  },
+  "errorOpeningLink": "Error opening link",
+  "@errorOpeningLink": {
+    "description": "Error message for a generic link opening failure"
+  },
+  "openFile": "Open file",
+  "@openFile": {
+    "description": "Tooltip for the button to open a file"
+  },
+  "emptyChatTitle": "Pixelka AI",
+  "@emptyChatTitle": {
+    "description": "Title on the empty chat screen"
+  },
+  "emptyChatSubtitle": "Ask me anything to get started",
+  "@emptyChatSubtitle": {
+    "description": "Subtitle on the empty chat screen"
+  },
+  "errorMicPermission": "Microphone access not granted",
+  "@errorMicPermission": {
+    "description": "Error message when microphone permission is denied"
+  },
+  "errorMicInit": "Error initializing recorder",
+  "@errorMicInit": {
+    "description": "Error message when audio recorder fails to initialize"
+  },
+  "errorRecordingStart": "Error starting recording",
+  "@errorRecordingStart": {
+    "description": "Error message when audio recording fails to start"
+  },
+  "errorFileNotFound": "Error: Recording file not found",
+  "@errorFileNotFound": {
+    "description": "Error message when the saved audio file is missing"
+  },
+  "errorSavingRecording": "Error saving recording",
+  "@errorSavingRecording": {
+    "description": "Error message when stopping/saving the audio recording fails"
+  },
+  "errorStoppingRecording": "Error stopping recording",
+  "@errorStoppingRecording": {
+    "description": "Error message when stopping the audio recorder fails"
+  },
+  "paymentProcessing": "Processing payment, please wait...",
+  "@paymentProcessing": {
+    "description": "Snackbar message while waiting for payment link"
+  },
+  "paymentSuccess": "Payment successful! Subscription updated.",
+  "@paymentSuccess": {
+    "description": "Snackbar message on successful payment"
+  },
+  "paymentFailed": "Payment failed or was canceled.",
+  "@paymentFailed": {
+    "description": "Snackbar message on failed/canceled payment"
+  },
+  "errorPaymentLink": "Failed to get payment link.",
+  "@errorPaymentLink": {
+    "description": "Error message when fetching the payment URL fails"
+  },
+  "paymentPageTitle": "Subscription Payment",
+  "@paymentPageTitle": {
+    "description": "Title for the payment webview page"
+  },
+  "resetLimitPageTitle": "Limit Reset Payment",
+  "@resetLimitPageTitle": {
+    "description": "Title for the limit reset payment webview page"
+  },
+  "paymentSuccessReset": "Payment successful! Limit reset.",
+  "@paymentSuccessReset": {
+    "description": "Snackbar message on successful limit reset payment"
+  },
+  "errorPaymentLinkReset": "Failed to get reset payment link.",
+  "@errorPaymentLinkReset": {
+    "description": "Error message when fetching the limit reset payment URL fails"
+  },
+  "codeCopied": "Code copied",
+  "@codeCopied": {
+    "description": "Snackbar message when code block is copied"
+  },
+  "awaitingResponse": "Waiting for response...",
+  "@awaitingResponse": {
+    "description": "Snackbar message if user tries to send while bot is typing"
+  },
+  "errorSendImage": "Error processing image before sending.",
+  "@errorSendImage": {
+    "description": "Error message if image saving fails before upload"
+  },
+  "errorHandleVoice": "Error processing voice.",
+  "@errorHandleVoice": {
+    "description": "Error message if voice processing (STT) fails"
+  },
+  "errorVoiceResponse": "Failed to get response after speech recognition.",
+  "@errorVoiceResponse": {
+    "description": "Error message if STT is successful but AI response is missing"
+  },
+  "statusProcessingVoice": "Processing voice...",
+  "@statusProcessingVoice": {
+    "description": "Status indicator text when voice is being processed"
+  },
+  "statusGeneratingImage": "Pixelka is generating an image...",
+  "@statusGeneratingImage": {
+    "description": "Status indicator text when bot is generating an image"
+  },
+  "statusTyping": "Pixelka is typing...",
+  "@statusTyping": {
+    "description": "Status indicator text when bot is typing"
+  },
+  "errorTTS": "\n\n*(Error: failed to load audio)*",
+  "@errorTTS": {
+    "description": "Text appended to a message if TTS fails"
+  },
+  "errorTTSHtml": "<p><i>(Error: failed to load audio)</i></p>",
+  "@errorTTSHtml": {
+    "description": "HTML version of the TTS error text"
+  },
+  "errorAINetwork": "Network error while getting response.",
+  "@errorAINetwork": {
+    "description": "Error message for AI network failure"
+  },
+  "errorLimitRequests": "Request limit reached for free plan.",
+  "@errorLimitRequests": {
+    "description": "Error message when text request limit is reached"
+  },
+  "errorLimitImages": "Image generation limit reached for your plan.",
+  "@errorLimitImages": {
+    "description": "Error message when image generation limit is reached"
+  },
+  "errorLimitCheckFailed": "Failed to check subscription limits.",
+  "@errorLimitCheckFailed": {
+    "description": "Error message if subscription data is null during limit check"
+  },
+  "errorFileLink": "Error: Could not process file link.",
+  "@errorFileLink": {
+    "description": "Error message if a file URL from AI is malformed"
+  },
+  "errorImageResponse": "Error processing image response.",
+  "@errorImageResponse": {
+    "description": "Error message for AI Vision network failure"
+  },
+  "errorVoiceRecognition": "Error recognizing speech.",
+  "@errorVoiceRecognition": {
+    "description": "Error message for STT network failure"
+  },
+  "errorTitle": "An Error Occurred",
+  "@errorTitle": {
+    "description": "Generic title for an error screen"
+  },
+  "errorDbOpen": "Error opening local database. Please try restarting the app.",
+  "@errorDbOpen": {
+    "description": "Error message when the Hive box (local DB) fails to open"
+  },
+  "errorDbRead": "Error reading local chats. Data might be corrupted.",
+  "@errorDbRead": {
+    "description": "Error message when Hive box opened but reading data from it failed"
+  },
+  "errorUnknown": "An unknown error occurred.",
+  "@errorUnknown": {
+    "description": "A generic catch-all error message"
+  },
+  "rename": "Rename",
+  "@rename": {
+    "description": "Button text to rename a chat"
+  },
+  "enterNewTitle": "Enter new title",
+  "@enterNewTitle": {
+    "description": "Hint text for the rename chat dialog"
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Button text to save changes"
+  },
+  "unpin": "Unpin",
+  "@unpin": {
+    "description": "Button text to unpin a chat"
+  },
+  "pin": "Pin",
+  "@pin": {
+    "description": "Button text to pin a chat"
+  },
+  "errorCouldNotLaunchDownload": "Could not open download link",
+  "@errorCouldNotLaunchDownload": {
+    "description": "Error message when a download link fails to open in webview"
+  },
+  "errorPageLoading": "Page loading error",
+  "@errorPageLoading": {
+    "description": "Error message in webview when a page fails to load"
+  },
+  "refresh": "Refresh",
+  "@refresh": {
+    "description": "Tooltip for a refresh button"
+  },
+  "unnamedFile": "Unnamed file",
+  "@unnamedFile": {
+    "description": "Fallback name for a file without a title"
+  },
+  "currencyRub": "RUB",
+  "@currencyRub": {
+    "description": "Currency symbol for Russian Ruble"
+  },
+  "theme": "Theme",
+  "@theme": {
+      "description": "Label for the theme setting"
+  },
+  "themeSystem": "System",
+  "@themeSystem": {
+      "description": "Option for system theme"
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+      "description": "Option for light theme"
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+      "description": "Option for dark theme"
+  },
+  "language": "Language",
+  "@language": {
+      "description": "Label for the language setting"
+  },
+  "languageSystem": "System Default",
+  "@languageSystem": {
+      "description": "Option for system language"
+  },
+  "languageEnglish": "English",
+  "@languageEnglish": {
+      "description": "Option for English language"
+  },
+  "languageRussian": "Russian",
+  "@languageRussian": {
+      "description": "Option for Russian language"
+  },
+  "consentTitle": "Welcome!",
+  "@consentTitle": {
+      "description": "Title for the consent page"
+  },
+  "consentMessagePart1": "By continuing, you agree to our ",
+  "@consentMessagePart1": {
+      "description": "First part of the consent message"
+  },
+  "termsOfServiceLinkText": "Terms of Service",
+  "@termsOfServiceLinkText": {
+      "description": "Link text for Terms of Service"
+  },
+  "consentMessagePart2": " and ",
+  "@consentMessagePart2": {
+      "description": "Second part of the consent message (conjunction)"
+  },
+  "privacyPolicyLinkText": "Privacy Policy",
+  "@privacyPolicyLinkText": {
+      "description": "Link text for Privacy Policy"
+  },
+  "consentMessagePart3": ".",
+  "@consentMessagePart3": {
+      "description": "Third part of the consent message (punctuation)"
+  },
+  "consentAccept": "Accept and Continue",
+  "@consentAccept": {
+      "description": "Button text to accept terms"
+  },
+  "telegramBot": "Telegram Bot",
+  "@telegramBot": {
+    "description": "Title for the Telegram bot link card"
+  },
+  "telegramBotSubtitle": "Use the bot directly in Telegram (@pixelkaai_bot).",
+  "@telegramBotSubtitle": {
+    "description": "Subtitle for the Telegram bot link card"
+  },
+  "open": "Open",
+  "@open": {
+    "description": "Generic 'Open' button text"
+  },
+  "localModel": "Local Model",
+  "@localModel": {
+    "description": "Title for the local model switch"
+  },
+  "localModelSubtitle": "Use on-device model (In Development)",
+  "@localModelSubtitle": {
+    "description": "Subtitle for the local model switch"
+  },
+  "chatStyle": "Chat Style",
+  "@chatStyle": {
+    "description": "Title for the chat style setting"
+  },
+  "chatStyleMessenger": "Messenger",
+  "@chatStyleMessenger": {
+    "description": "Option for messenger chat style"
+  },
+  "chatStyleCards": "Cards",
+  "@chatStyleCards": {
+    "description": "Option for cards chat style"
+  },
+  
+  "loadingPhrases": "Thinking...|Gathering thoughts...|Just a moment...|Compiling the best answer...|Searching the knowledge base...|Analyzing your request...",
+  "@loadingPhrases": {
+    "description": "Think AI answer"
+},
+"rewardReceived": "Reward received!",
+  "@rewardReceived": {
+    "description": "Message on successful ad reward"
+  },
+  "rewardError": "Failed to receive reward. Please try again later.",
+  "@rewardError": {
+    "description": "Message on error while receiving reward"
+  },
+  "errorCreatePaymentLink": "Failed to create payment link",
+  "@errorCreatePaymentLink": {
+    "description": "Error when creating a payment link"
+  },
+  "communityTitle": "Our Community",
+  "@communityTitle": {
+    "description": "Title for the community resources page"
+  },
+  "communitySubtitle": "Subscribe for news and contact support if you have questions.",
+  "@communitySubtitle": {
+    "description": "Subtitle for the community resources page"
+  },
+  "channelLink": "Our Channel",
+  "@channelLink": {
+    "description": "Button for channel link"
+  },
+  "supportLink": "Support",
+  "@supportLink": {
+    "description": "Button for support bot link"
+  },
+  "continueApp": "Continue",
+  "@continueApp": {
+    "description": "Continue button"
+  }
+}

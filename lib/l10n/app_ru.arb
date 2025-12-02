@@ -1,0 +1,563 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Pixelka AI",
+  "@appTitle": {
+    "description": "Основное название приложения"
+  },
+  "today": "Сегодня",
+  "@today": {
+    "description": "Текст разделителя даты для 'сегодня'"
+  },
+  "yesterday": "Вчера",
+  "@yesterday": {
+    "description": "Текст разделителя даты для 'вчера'"
+  },
+  "chats": "Чаты",
+  "@chats": {
+    "description": "Заголовок для шторки (drawer) с чатами"
+  },
+  "newChat": "Новый чат",
+  "@newChat": {
+    "description": "Текст кнопки для создания нового чата"
+  },
+  "deleteChatTitle": "Удалить чат?",
+  "@deleteChatTitle": {
+    "description": "Заголовок диалога подтверждения удаления чата"
+  },
+  "deleteChatContent": "Это действие нельзя будет отменить.",
+  "@deleteChatContent": {
+    "description": "Содержимое диалога подтверждения удаления чата"
+  },
+  "cancel": "Отмена",
+  "@cancel": {
+    "description": "Текст кнопки для отмены действия"
+  },
+  "delete": "Удалить",
+  "@delete": {
+    "description": "Текст кнопки для подтверждения удаления"
+  },
+  "askMeAnything": "Спроси что-нибудь...",
+  "@askMeAnything": {
+    "description": "Подсказка в поле ввода чата"
+  },
+  "recordingTooShort": "Запись слишком короткая",
+  "@recordingTooShort": {
+    "description": "Сообщение (snackbar) о слишком короткой аудиозаписи"
+  },
+  "cancelRecording": "Отменить",
+  "@cancelRecording": {
+    "description": "Текст при свайпе для отмены записи"
+  },
+  "swipeToCancel": "  <  Смахните для отмены",
+  "@swipeToCancel": {
+    "description": "Подсказка для отмены аудиозаписи"
+  },
+  "profileTitle": "Профиль и синхронизация",
+  "@profileTitle": {
+    "description": "Заголовок (app bar) страницы профиля"
+  },
+  "refreshData": "Обновить данные",
+  "@refreshData": {
+    "description": "Подсказка (tooltip) для кнопки обновления в профиле"
+  },
+  "refreshDataMessage": "Обновление данных...",
+  "@refreshDataMessage": {
+    "description": "Сообщение (snackbar) при обновлении данных"
+  },
+  "yourAppId": "Ваш ID в приложении",
+  "@yourAppId": {
+    "description": "Заголовок для карточки ID приложения"
+  },
+  "yourAppIdSubtitle": "Это ваш уникальный идентификатор в системе Pixelka.",
+  "@yourAppIdSubtitle": {
+    "description": "Подзаголовок для карточки ID приложения"
+  },
+  "loading": "Загрузка...",
+  "@loading": {
+    "description": "Общий текст загрузки"
+  },
+  "errorLoadingData": "Не удалось загрузить данные.",
+  "@errorLoadingData": {
+    "description": "Сообщение об ошибке, когда данные не загрузились"
+  },
+  "settings": "Настройки",
+  "@settings": {
+    "description": "Заголовок для карточки настроек"
+  },
+  "voiceResponses": "Голосовые ответы",
+  "@voiceResponses": {
+    "description": "Заголовок для переключателя голосовых ответов"
+  },
+  "voiceResponsesSubtitle": "Бот будет отвечать голосом, а не текстом",
+  "@voiceResponsesSubtitle": {
+    "description": "Подзаголовок для переключателя голосовых ответов"
+  },
+  "yourSubscription": "Ваша подписка",
+  "@yourSubscription": {
+    "description": "Заголовок для карточки подписки"
+  },
+  "plan": "Тариф:",
+  "@plan": {
+    "description": "Метка для тарифного плана"
+  },
+  "requestsUsed": "Запросов использовано:",
+  "@requestsUsed": {
+    "description": "Метка для использованных запросов (Free тариф)"
+  },
+  "imageGenerations": "Генераций изображений:",
+  "@imageGenerations": {
+    "description": "Метка для использованных генераций изображений"
+  },
+  "activeUntil": "Активен до:",
+  "@activeUntil": {
+    "description": "Метка для даты окончания подписки"
+  },
+  "manageSubscription": "Управлять подпиской",
+  "@manageSubscription": {
+    "description": "Текст кнопки для управления подпиской"
+  },
+  "buySubscription": "Купить подписку",
+  "@buySubscription": {
+    "description": "Текст кнопки для покупки подписки"
+  },
+  "buyLimitReset": "Купить сброс лимита генераций",
+  "@buyLimitReset": {
+    "description": "Текст кнопки для покупки сброса лимита"
+  },
+  "watchAd": "+1 генерация (Просмотр рекламы)",
+  "@watchAd": {
+    "description": "Текст кнопки для просмотра рекламы за вознаграждение (Basic тариф)"
+  },
+  "watchAdFree": "+Обновить лимит (Просмотр рекламы)",
+  "@watchAdFree": {
+    "description": "Текст кнопки для просмотра рекламы за вознаграждение (Free тариф)"
+  },
+  "telegramLink": "Связь с Telegram",
+  "@telegramLink": {
+    "description": "Заголовок для карточки связи с Telegram"
+  },
+  "telegramLinkSubtitle": "Если вы пропустили этот шаг при первом входе, вы можете связать аккаунты сейчас.",
+  "@telegramLinkSubtitle": {
+    "description": "Подзаголовок для карточки связи с Telegram"
+  },
+  "getNewCode": "Получить новый код",
+  "@getNewCode": {
+    "description": "Текст кнопки для обновления кода подключения Telegram"
+  },
+  "referralSystem": "Реферальная система",
+  "@referralSystem": {
+    "description": "Заголовок для реферальной карточки"
+  },
+  "yourBalance": "Ваш баланс:",
+  "@yourBalance": {
+    "description": "Метка для реферального баланса"
+  },
+  "yourReferralCode": "Ваш реферальный код:",
+  "@yourReferralCode": {
+    "description": "Метка для реферального кода пользователя"
+  },
+  "yourReferralLink": "Ваша реферальная ссылка:",
+  "@yourReferralLink": {
+    "description": "Метка для реферальной ссылки пользователя"
+  },
+  "copiedToClipboard": "Скопировано в буфер обмена!",
+  "@copiedToClipboard": {
+    "description": "Сообщение (snackbar) о копировании текста"
+  },
+  "haveReferralCode": "Есть реферальный код?",
+  "@haveReferralCode": {
+    "description": "Заголовок для секции применения реферального кода"
+  },
+  "enterFriendCode": "Введите код друга",
+  "@enterFriendCode": {
+    "description": "Подсказка в поле ввода реферального кода"
+  },
+  "apply": "Применить",
+  "@apply": {
+    "description": "Текст кнопки для применения реферального кода"
+  },
+  "pleaseEnterCode": "Введите реферальный код",
+  "@pleaseEnterCode": {
+    "description": "Сообщение об ошибке, если поле реферального кода пустое"
+  },
+  "connectAccountTitle": "Свяжите ваш аккаунт",
+  "@connectAccountTitle": {
+    "description": "Заголовок для страницы Connect Telegram"
+  },
+  "connectAccountSubtitle": "Чтобы синхронизировать историю чатов, отправьте этот код боту @pixelkaai_bot в Telegram:",
+  "@connectAccountSubtitle": {
+    "description": "Подзаголовок для страницы Connect Telegram"
+  },
+  "commandCopied": "Команда для бота скопирована!",
+  "@commandCopied": {
+    "description": "Сообщение (snackbar) о копировании команды для Telegram"
+  },
+  "commandSentContinue": "Я отправил код, продолжить",
+  "@commandSentContinue": {
+    "description": "Текст кнопки на странице Connect Telegram"
+  },
+  "skip": "Пропустить",
+  "@skip": {
+    "description": "Текст кнопки для пропуска действия"
+  },
+  "errorImageURLMissing": "Ошибка: URL изображения отсутствует",
+  "@errorImageURLMissing": {
+    "description": "Сообщение об ошибке, если URL изображения null или пустой"
+  },
+  "errorRequestAccessGallery": "Ошибка запроса доступа к галерее",
+  "@errorRequestAccessGallery": {
+    "description": "Сообщение об ошибке при сбое запроса разрешений галереи"
+  },
+  "permissionNotGranted": "Разрешение на сохранение не предоставлено",
+  "@permissionNotGranted": {
+    "description": "Сообщение об ошибке, если отказано в доступе к галерее"
+  },
+  "downloadingImage": "Скачивание изображения...",
+  "@downloadingImage": {
+    "description": "Сообщение (snackbar) о начале скачивания изображения"
+  },
+  "imageSavedToGallery": "Изображение сохранено в галерею!",
+  "@imageSavedToGallery": {
+    "description": "Сообщение об успехе сохранения изображения"
+  },
+  "errorDownloading": "Ошибка скачивания",
+  "@errorDownloading": {
+    "description": "Сообщение об ошибке при сбое скачивания (напр., 404)"
+  },
+  "errorSaving": "Ошибка сохранения",
+  "@errorSaving": {
+    "description": "Сообщение об ошибке при сбое сохранения изображения в галерею"
+  },
+  "errorLinkEmpty": "Ошибка: Ссылка пуста",
+  "@errorLinkEmpty": {
+    "description": "Сообщение об ошибке, если URL ссылка null или пустая"
+  },
+  "errorCouldNotLaunchLink": "Не удалось обработать ссылку",
+  "@errorCouldNotLaunchLink": {
+    "description": "Сообщение об ошибке, если url_launcher не может открыть ссылку"
+  },
+  "errorOpeningLink": "Ошибка при открытии ссылки",
+  "@errorOpeningLink": {
+    "description": "Сообщение об общей ошибке открытия ссылки"
+  },
+  "openFile": "Открыть файл",
+  "@openFile": {
+    "description": "Подсказка (tooltip) для кнопки открытия файла"
+  },
+  "emptyChatTitle": "Pixelka AI",
+  "@emptyChatTitle": {
+    "description": "Заголовок на пустом экране чата"
+  },
+  "emptyChatSubtitle": "Спроси меня о чем-нибудь, чтобы начать",
+  "@emptyChatSubtitle": {
+    "description": "Подзаголовок на пустом экране чата"
+  },
+  "errorMicPermission": "Доступ к микрофону не предоставлен",
+  "@errorMicPermission": {
+    "description": "Сообщение об ошибке, если отказано в доступе к микрофону"
+  },
+  "errorMicInit": "Ошибка инициализации рекордера",
+  "@errorMicInit": {
+    "description": "Сообщение об ошибке при сбое инициализации аудио рекордера"
+  },
+  "errorRecordingStart": "Ошибка начала записи",
+  "@errorRecordingStart": {
+    "description": "Сообщение об ошибке при сбое начала аудиозаписи"
+  },
+  "errorFileNotFound": "Ошибка: Файл записи не найден",
+  "@errorFileNotFound": {
+    "description": "Сообщение об ошибке, если сохраненный аудиофайл отсутствует"
+  },
+  "errorSavingRecording": "Ошибка сохранения записи",
+  "@errorSavingRecording": {
+    "description": "Сообщение об ошибке при сбое остановки/сохранения аудиозаписи"
+  },
+  "errorStoppingRecording": "Ошибка остановки записи",
+  "@errorStoppingRecording": {
+    "description": "Сообщение об ошибке при сбое остановки аудио рекордера"
+  },
+  "paymentProcessing": "Обработка платежа, пожалуйста, подождите...",
+  "@paymentProcessing": {
+    "description": "Сообщение (snackbar) во время ожидания ссылки на оплату"
+  },
+  "paymentSuccess": "Оплата прошла успешно! Статус подписки обновлен.",
+  "@paymentSuccess": {
+    "description": "Сообщение (snackbar) об успешной оплате"
+  },
+  "paymentFailed": "Оплата не удалась или была отменена.",
+  "@paymentFailed": {
+    "description": "Сообщение (snackbar) о неудачной/отмененной оплате"
+  },
+  "errorPaymentLink": "Не удалось получить ссылку на оплату.",
+  "@errorPaymentLink": {
+    "description": "Сообщение об ошибке при сбое получения URL оплаты"
+  },
+  "paymentPageTitle": "Оплата подписки",
+  "@paymentPageTitle": {
+    "description": "Заголовок для страницы оплаты в webview"
+  },
+  "resetLimitPageTitle": "Оплата сброса лимита",
+  "@resetLimitPageTitle": {
+    "description": "Заголовок для страницы оплаты сброса лимита в webview"
+  },
+  "paymentSuccessReset": "Оплата прошла успешно! Лимит сброшен.",
+  "@paymentSuccessReset": {
+    "description": "Сообщение (snackbar) об успешной оплате сброса лимита"
+  },
+  "errorPaymentLinkReset": "Не удалось получить ссылку на оплату сброса.",
+  "@errorPaymentLinkReset": {
+    "description": "Сообщение об ошибке при сбое получения URL оплаты сброса лимита"
+  },
+  "codeCopied": "Код скопирован",
+  "@codeCopied": {
+    "description": "Сообщение (snackbar) о копировании блока кода"
+  },
+  "awaitingResponse": "Подождите ответа...",
+  "@awaitingResponse": {
+    "description": "Сообщение (snackbar), если пользователь пытается отправить, пока бот отвечает"
+  },
+  "errorSendImage": "Ошибка при обработке изображения перед отправкой.",
+  "@errorSendImage": {
+    "description": "Сообщение об ошибке, если сохранение изображения не удалось перед загрузкой"
+  },
+  "errorHandleVoice": "Ошибка при обработке голоса.",
+  "@errorHandleVoice": {
+    "description": "Сообщение об ошибке при сбое обработки голоса (STT)"
+  },
+  "errorVoiceResponse": "Не удалось получить ответ после распознавания.",
+  "@errorVoiceResponse": {
+    "description": "Сообщение об ошибке, если STT успешен, но ответ ИИ отсутствует"
+  },
+  "statusProcessingVoice": "Обработка голоса...",
+  "@statusProcessingVoice": {
+    "description": "Текст индикатора статуса во время обработки голоса"
+  },
+  "statusGeneratingImage": "Pixelka генерирует изображение...",
+  "@statusGeneratingImage": {
+    "description": "Текст индикатора статуса, когда бот генерирует изображение"
+  },
+  "statusTyping": "Pixelka печатает...",
+  "@statusTyping": {
+    "description": "Текст индикатора статуса, когда бот печатает"
+  },
+  "errorTTS": "\n\n*(Ошибка: не удалось загрузить аудио)*",
+  "@errorTTS": {
+    "description": "Текст, добавляемый к сообщению при сбое TTS"
+  },
+  "errorTTSHtml": "<p><i>(Ошибка: не удалось загрузить аудио)</i></p>",
+  "@errorTTSHtml": {
+    "description": "HTML версия текста ошибки TTS"
+  },
+  "errorAINetwork": "Ошибка сети при получении ответа.",
+  "@errorAINetwork": {
+    "description": "Сообщение об ошибке при сбое сети ИИ"
+  },
+  "errorLimitRequests": "Достигнут лимит запросов для бесплатного тарифа.",
+  "@errorLimitRequests": {
+    "description": "Сообщение об ошибке при достижении лимита текстовых запросов"
+  },
+  "errorLimitImages": "Достигнут лимит генераций изображений для вашего тарифа.",
+  "@errorLimitImages": {
+    "description": "Сообщение об ошибке при достижении лимита генерации изображений"
+  },
+  "errorLimitCheckFailed": "Не удалось проверить лимиты подписки.",
+  "@errorLimitCheckFailed": {
+    "description": "Сообщение об ошибке, если данные подписки null во время проверки лимита"
+  },
+  "errorFileLink": "Ошибка: не удалось обработать ссылку на файл.",
+  "@errorFileLink": {
+    "description": "Сообщение об ошибке, если URL файла от ИИ имеет неверный формат"
+  },
+  "errorImageResponse": "Ошибка обработки изображения.",
+  "@errorImageResponse": {
+    "description": "Сообщение об ошибке при сбое сети AI Vision"
+  },
+  "errorVoiceRecognition": "Ошибка распознавания голоса.",
+  "@errorVoiceRecognition": {
+    "description": "Сообщение об ошибке при сбое сети STT"
+  },
+  "errorTitle": "Произошла ошибка",
+  "@errorTitle": {
+    "description": "Общий заголовок для экрана ошибки"
+  },
+  "errorDbOpen": "Ошибка открытия локальной базы данных. Попробуйте перезапустить приложение.",
+  "@errorDbOpen": {
+    "description": "Сообщение об ошибке, когда не удалось открыть Hive box (локальную БД)"
+  },
+  "errorDbRead": "Ошибка чтения локальных чатов. Данные могут быть повреждены.",
+  "@errorDbRead": {
+    "description": "Сообщение об ошибке, когда Hive box открылся, но чтение данных не удалось"
+  },
+  "errorUnknown": "Произошла неизвестная ошибка.",
+  "@errorUnknown": {
+    "description": "Общее сообщение об ошибке 'catch-all'"
+  },
+  "rename": "Переименовать",
+  "@rename": {
+    "description": "Текст кнопки для переименования чата"
+  },
+  "enterNewTitle": "Введите новое название",
+  "@enterNewTitle": {
+    "description": "Подсказка в диалоге переименования чата"
+  },
+  "save": "Сохранить",
+  "@save": {
+    "description": "Текст кнопки для сохранения изменений"
+  },
+  "unpin": "Открепить",
+  "@unpin": {
+    "description": "Текст кнопки для открепления чата"
+  },
+  "pin": "Закрепить",
+  "@pin": {
+    "description": "Текст кнопки для закрепления чата"
+  },
+  "errorCouldNotLaunchDownload": "Не удалось открыть ссылку для скачивания",
+  "@errorCouldNotLaunchDownload": {
+    "description": "Сообщение об ошибке, если не удалось открыть ссылку на скачивание в webview"
+  },
+  "errorPageLoading": "Ошибка загрузки страницы",
+  "@errorPageLoading": {
+    "description": "Сообщение об ошибке в webview, если страница не загрузилась"
+  },
+  "refresh": "Обновить",
+  "@refresh": {
+    "description": "Подсказка (tooltip) для кнопки обновления"
+  },
+  "unnamedFile": "Файл без имени",
+  "@unnamedFile": {
+    "description": "Запасное имя для файла без названия"
+  },
+  "currencyRub": "руб.",
+  "@currencyRub": {
+    "description": "Символ валюты для российского рубля"
+  },
+  "theme": "Тема",
+  "@theme": {
+    "description": "Метка для настройки темы"
+  },
+  "themeSystem": "Система",
+  "@themeSystem": {
+    "description": "Опция для системной темы"
+  },
+  "themeLight": "Светлая",
+  "@themeLight": {
+    "description": "Опция для светлой темы"
+  },
+  "themeDark": "Темная",
+  "@themeDark": {
+    "description": "Опция для темной темы"
+  },
+  "language": "Язык",
+  "@language": {
+    "description": "Метка для настройки языка"
+  },
+  "languageSystem": "Как в системе",
+  "@languageSystem": {
+    "description": "Опция для системного языка"
+  },
+  "languageEnglish": "Английский",
+  "@languageEnglish": {
+    "description": "Опция для английского языка"
+  },
+  "languageRussian": "Русский",
+  "@languageRussian": {
+    "description": "Опция для русского языка"
+  },
+  "consentTitle": "Добро пожаловать!",
+  "@consentTitle": {
+      "description": "Заголовок для страницы соглашения"
+  },
+  "consentMessagePart1": "Продолжая, вы соглашаетесь с нашим ",
+  "@consentMessagePart1": {
+      "description": "Первая часть сообщения о соглашении"
+  },
+  "termsOfServiceLinkText": "Пользовательским соглашением",
+  "@termsOfServiceLinkText": {
+      "description": "Текст ссылки на Пользовательское соглашение"
+  },
+  "consentMessagePart2": " и ",
+  "@consentMessagePart2": {
+      "description": "Вторая часть сообщения о соглашении (союз)"
+  },
+  "privacyPolicyLinkText": "Политикой конфиденциальности",
+  "@privacyPolicyLinkText": {
+      "description": "Текст ссылки на Политику конфиденциальности"
+  },
+  "consentMessagePart3": ".",
+  "@consentMessagePart3": {
+      "description": "Третья часть сообщения о соглашении (пунктуация)"
+  },
+  "consentAccept": "Принять и продолжить",
+  "@consentAccept": {
+      "description": "Текст кнопки для принятия соглашения"
+  },
+  "telegramBot": "Бот в Telegram",
+  "@telegramBot": {
+    "description": "Заголовок для карточки со ссылкой на Telegram-бота"
+  },
+  "telegramBotSubtitle": "Используйте бота прямо в Telegram (@pixelkaai_bot).",
+  "@telegramBotSubtitle": {
+    "description": "Подзаголовок для карточки со ссылкой на Telegram-бота"
+  },
+  "open": "Открыть",
+  "@open": {
+    "description": "Общий текст кнопки 'Открыть'"
+  },
+  "localModel": "Локальная модель",
+  "@localModel": {
+    "description": "Заголовок для переключателя локальной модели"
+  },
+  "localModelSubtitle": "Использовать модель на устройстве (В разработке)",
+  "@localModelSubtitle": {
+    "description": "Подзаголовок для переключателя локальной модели"
+  },
+  "chatStyle": "Стиль чата",
+  "@chatStyle": {
+    "description": "Заголовок для настройки стиля чата"
+  },
+  "chatStyleMessenger": "Мессенджер",
+  "@chatStyleMessenger": {
+    "description": "Опция для стиля чата 'Мессенджер'"
+  },
+  "chatStyleCards": "Карточки",
+  "@chatStyleCards": {
+    "description": "Опция для стиля чата 'Карточки'"
+  },
+  "loadingPhrases": "Думаю...|Собираюсь с мыслями...|Секундочку...|Подбираю лучший ответ...|Ищу в базе знаний...|Анализирую ваш запрос...",
+  "@loadingPhrases": {
+    "description": "Обдумывание ответа ии"
+  },
+  "rewardReceived": "Награда получена!",
+  "@rewardReceived": {
+    "description": "Сообщение об успешном получении награды за рекламу"
+  },
+  "rewardError": "Не удалось получить награду. Попробуйте позже.",
+  "@rewardError": {
+    "description": "Сообщение об ошибке при получении награды"
+  },
+  "errorCreatePaymentLink": "Не удалось создать ссылку на оплату",
+  "@errorCreatePaymentLink": {
+    "description": "Ошибка при создании платежной ссылки"
+  },
+  "communityTitle": "Наше комьюнити",
+  "@communityTitle": {
+    "description": "Заголовок страницы с ресурсами"
+  },
+  "communitySubtitle": "Подпишитесь на новости и обращайтесь в поддержку, если возникнут вопросы.",
+  "@communitySubtitle": {
+    "description": "Подзаголовок страницы с ресурсами"
+  },
+  "channelLink": "Наш канал",
+  "@channelLink": {
+    "description": "Кнопка ссылки на канал"
+  },
+  "supportLink": "Поддержка",
+  "@supportLink": {
+    "description": "Кнопка ссылки на бота поддержки"
+  },
+  "continueApp": "Продолжить",
+  "@continueApp": {
+    "description": "Кнопка продолжить"
+  }
+}

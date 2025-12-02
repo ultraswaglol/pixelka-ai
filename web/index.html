@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <!-- Базовые настройки Flutter -->
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  
+  <!-- SEO Meta Tags (ОЧЕНЬ ВАЖНО ДЛЯ МОДЕРАЦИИ) -->
+  <meta name="description" content="Pixelka AI — Умный чат-бот с искусственным интеллектом. Генерация текста, создание изображений, голосовое управление и ответы на вопросы.">
+  <meta name="keywords" content="AI, чат-бот, искусственный интеллект, генерация изображений, голосовой помощник, Pixelka, нейросеть">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Pixelka AI">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Pixelka AI — Ваш умный помощник</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Стили для Лендинга (Визитки) -->
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #000000; /* Фон подложки */
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden; /* Скролл только внутри оверлея */
+    }
+
+    /* Контейнер лендинга, перекрывающий Flutter */
+    #landing-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #111111 0%, #1a1a1a 100%);
+      color: #ffffff;
+      z-index: 9999; /* Поверх всего до нажатия кнопки */
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto; /* Разрешаем скролл контента на маленьких экранах */
+      transition: opacity 0.5s ease-in-out, visibility 0.5s;
+    }
+
+    /* Контент лендинга */
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      text-align: center;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    h1 {
+      font-size: 3rem;
+      margin-bottom: 0.5rem;
+      
+      /* Градиентный текст */
+      background: linear-gradient(90deg, #7C4DFF, #B388FF);
+      
+      /* Исправление для линтера и кроссбраузерности */
+      background-clip: text;
+      -webkit-background-clip: text;
+      
+      -webkit-text-fill-color: transparent;
+      color: transparent; 
+    }
+
+    p.subtitle {
+      font-size: 1.2rem;
+      color: #cccccc;
+      margin-bottom: 2rem;
+      max-width: 600px;
+      line-height: 1.6;
+    }
+
+    .features {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      margin-bottom: 3rem;
+    }
+
+    .feature-card {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 20px;
+      border-radius: 16px;
+      width: 250px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: left;
+    }
+
+    .feature-card h3 {
+      color: #7C4DFF;
+      margin-top: 0;
+    }
+
+    .feature-card p {
+      font-size: 0.9rem;
+      color: #aaaaaa;
+    }
+
+    /* Кнопка запуска */
+    .start-btn {
+      background: #7C4DFF;
+      color: white;
+      border: none;
+      padding: 16px 40px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(124, 77, 255, 0.4);
+      transition: transform 0.2s, background 0.2s;
+      text-decoration: none;
+    }
+
+    .start-btn:hover {
+      background: #651FFF;
+      transform: scale(1.05);
+    }
+
+    /* Футер с документами */
+    footer {
+      margin-top: auto;
+      padding: 20px;
+      font-size: 0.8rem;
+      color: #666;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      width: 100%;
+      text-align: center;
+      box-sizing: border-box;
+    }
+
+    footer a {
+      color: #999;
+      text-decoration: none;
+      margin: 0 10px;
+    }
+
+    footer a:hover {
+      color: #7C4DFF;
+    }
+  </style>
+
+  <!-- ================================================= -->
+  <!--             YANDEX RTB (ADS) INTEGRATION          -->
+  <!-- ================================================= -->
+  
+  <!-- 1. Подключение SDK Рекламной Сети Яндекса -->
+  <script>window.yaContextCb=window.yaContextCb||[]</script>
+  <script src="https://yandex.ru/ads/system/context.js" async></script>
+
+  <!-- 2. Хелпер для вызова рекламы из Flutter (JS Bridge) -->
+  <script>
+    window.pixelkaAds = {
+      // Функция для показа полноэкранной (Fullscreen) или Rewarded рекламы
+      showFullscreenAd: function(config) {
+        const blockId = config.blockId;
+        const type = config.type; // 'rewarded' или 'fullscreen'
+        const divId = 'yandex_rtb_' + blockId + '_' + Date.now();
+        
+        console.log("[JS] Requesting Yandex Ad:", type, blockId);
+
+        // --- Создаем оверлей (темный фон поверх всего) ---
+        const overlay = document.createElement('div');
+        overlay.id = 'ad_overlay_' + divId;
+        overlay.style.position = 'fixed';
+        overlay.style.top = '0';
+        overlay.style.left = '0';
+        overlay.style.width = '100%';
+        overlay.style.height = '100%';
+        overlay.style.zIndex = '99999'; // Поверх лендинга и Flutter
+        overlay.style.backgroundColor = 'rgba(0,0,0,0.9)';
+        overlay.style.display = 'flex';
+        overlay.style.justifyContent = 'center';
+        overlay.style.alignItems = 'center';
+        
+        // --- Создаем контейнер для самого баннера ---
+        const adContainer = document.createElement('div');
+        adContainer.id = divId;
+        
+        overlay.appendChild(adContainer);
+        document.body.appendChild(overlay);
+
+        // --- Вызываем метод SDK Яндекса ---
+        window.yaContextCb.push(() => {
+          Ya.Context.AdvManager.render({
+            blockId: blockId,
+            type: type,
+            renderTo: divId,
+            platform: 'touch', // touch включает крестик закрытия, удобно для оверлеев
+            
+            onRender: () => {
+              console.log("[JS] Ad Rendered successfully");
+              if (config.onOpen) config.onOpen();
+            },
+            onClose: () => {
+              console.log("[JS] Ad Closed by user");
+              if (document.body.contains(overlay)) {
+                document.body.removeChild(overlay);
+              }
+              if (config.onClose) config.onClose();
+            },
+            onError: (data) => {
+              console.error("[JS] Ad Error:", data);
+              if (document.body.contains(overlay)) {
+                document.body.removeChild(overlay);
+              }
+              if (config.onError) config.onError(data.code + ": " + data.text);
+            },
+            onReward: (data) => {
+              console.log("[JS] Reward Granted");
+              if (config.onRewarded) config.onRewarded();
+            }
+          });
+        });
+      }
+    };
+  </script>
+</head>
+<body>
+
+  <!-- HTML ВИЗИТКА (ЛЕНДИНГ) -->
+  <!-- Это увидят роботы Яндекса (для модерации) и пользователи до нажатия "Start" -->
+  <div id="landing-overlay">
+    <div class="container">
+      <div style="margin-bottom: 20px;">
+        <!-- Логотип -->
+        <img src="icons/icon-192.png" alt="Pixelka Logo" style="width: 80px; height: 80px; border-radius: 20px;">
+      </div>
+      
+      <h1>Pixelka AI</h1>
+      <p class="subtitle">
+        Ваш персональный помощник на базе искусственного интеллекта. 
+        Общайтесь, генерируйте идеи, создавайте изображения и используйте голосовое управление.
+      </p>
+
+      <div class="features">
+        <div class="feature-card">
+          <h3>💬 Умный чат</h3>
+          <p>Получайте точные ответы на любые вопросы, пишите код и тексты с помощью современных нейросетей.</p>
+        </div>
+        <div class="feature-card">
+          <h3>🎨 Генерация картинок</h3>
+          <p>Создавайте уникальные изображения по текстовому описанию.</p>
+        </div>
+        <div class="feature-card">
+          <h3>🎙️ Голосовой ввод</h3>
+          <p>Полная поддержка голосового управления и озвучивания ответов.</p>
+        </div>
+      </div>
+
+      <!-- Кнопка скрывает HTML и показывает Flutter -->
+      <button class="start-btn" onclick="startApp()">Открыть чат</button>
+    </div>
+
+    <footer>
+      <p>© 2024-2025 Pixelka AI. Все права защищены.</p>
+      <p>
+        <a href="https://policy.devpixelka.ru" target="_blank">Политика конфиденциальности</a> |
+        <a href="https://terms.devpixelka.ru" target="_blank">Условия использования</a>
+      </p>
+    </footer>
+  </div>
+
+  <!-- Скрипт переключения Визитка -> Приложение -->
+  <script>
+    function startApp() {
+      // Плавное скрытие лендинга
+      const overlay = document.getElementById('landing-overlay');
+      overlay.style.opacity = '0';
+      
+      setTimeout(() => {
+        overlay.style.visibility = 'hidden';
+        overlay.style.display = 'none'; // Убираем из потока, чтобы не мешал
+      }, 500);
+    }
+
+    // Слушаем событие полной загрузки Flutter (опционально можно делать авто-старт)
+    window.addEventListener('load', function() {
+      console.log("Flutter engine loaded ready under overlay.");
+    });
+  </script>
+
+  <!-- Загрузчик Flutter приложения -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
