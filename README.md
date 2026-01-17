@@ -1,4 +1,4 @@
-# Pixelka AI 🤖
+# Pixelka AI 
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart)
@@ -14,24 +14,24 @@
 
 **Pixelka AI** is a powerful, cross-platform AI assistant built with Flutter. It combines natural language processing, image generation, and voice interaction into a single, user-friendly interface. The app utilizes **N8N** workflows as a backend to orchestrate various AI models.
 
-### ✨ Key Features
+###  Key Features
 
-*   **💬 Smart Chat:** Context-aware conversations with Markdown support (code blocks, formatting).
-*   **🎙️ Voice Interaction:**
+*   ** Smart Chat:** Context-aware conversations with Markdown support (code blocks, formatting).
+*   ** Voice Interaction:**
     *   **STT (Speech-to-Text):** Send messages by voice.
     *   **TTS (Text-to-Speech):** The bot can reply with voice audio.
-*   **🖼️ Image Capabilities:**
+*   ** Image Capabilities:**
     *   **Generation:** Create images from text prompts directly in the chat.
     *   **Vision:** Analyze uploaded photos and ask questions about them.
-*   **💾 Local History:** All chats are stored locally using **Hive** for privacy and offline access.
-*   **💰 Monetization & Subscriptions:**
+*   ** Local History:** All chats are stored locally using **Hive** for privacy and offline access.
+*   ** Monetization & Subscriptions:**
     *   Integrated subscription system (Free, Basic, Pro).
     *   **Payment Gateway:** WebView integration for processing payments.
     *   **Rewarded Ads:** Watch ads (Yandex Mobile Ads) to earn extra request limits.
-*   **🤝 Referral System:** Invite friends and earn bonuses.
-*   **⚙️ Customization:** Dark/Light themes, language switching, and interface settings.
+*   ** Referral System:** Invite friends and earn bonuses.
+*   ** Customization:** Dark/Light themes, language switching, and interface settings.
 
-### 🛠️ Tech Stack
+###  Tech Stack
 
 *   **Frontend:** Flutter (Mobile & Web support).
 *   **State Management:** Provider.
@@ -40,7 +40,7 @@
 *   **Ads:** Yandex Mobile Ads (with platform-specific stubs).
 *   **Analytics:** AppMetrica.
 
-### 🚀 Getting Started
+###  Getting Started
 
 To run this project locally, follow these steps:
 
@@ -71,7 +71,7 @@ To run this project locally, follow these steps:
     flutter run
     ```
 
-### 📥 Download
+###  Download
 
 You can download the latest APK from the [Releases Page](https://github.com/ultraswaglol/pixelka-ai/releases).
 
@@ -82,24 +82,24 @@ You can download the latest APK from the [Releases Page](https://github.com/ultr
 
 **Pixelka AI** — это мощный кроссплатформенный AI-ассистент, написанный на Flutter. Приложение объединяет текстовый чат, генерацию изображений и голосовое управление в удобном интерфейсе. В качестве бэкенда используются сценарии **N8N**, что позволяет гибко управлять логикой нейросетей.
 
-### ✨ Возможности
+###  Возможности
 
-*   **💬 Умный чат:** Поддержка контекста диалога и Markdown (блоки кода, форматирование).
-*   **🎙️ Голосовое управление:**
+*   ** Умный чат:** Поддержка контекста диалога и Markdown (блоки кода, форматирование).
+*   ** Голосовое управление:**
     *   **STT (Распознавание речи):** Отправка голосовых сообщений.
     *   **TTS (Озвучка):** Бот может отвечать голосом.
-*   **🖼️ Работа с изображениями:**
+*   ** Работа с изображениями:**
     *   **Генерация:** Создание картинок по текстовому запросу прямо в чате.
     *   **Vision:** Анализ загруженных фото (можно спросить бота, что на фото).
-*   **💾 Локальная история:** Все переписки хранятся на устройстве с помощью **Hive**.
-*   **💰 Монетизация и Подписки:**
+*   ** Локальная история:** Все переписки хранятся на устройстве с помощью **Hive**.
+*   ** Монетизация и Подписки:**
     *   Система тарифов (Free, Basic, Pro).
     *   **Платежи:** Интеграция оплаты через WebView.
     *   **Реклама:** Возможность получить дополнительные запросы за просмотр рекламы (Yandex Mobile Ads).
-*   **🤝 Реферальная система:** Приглашение друзей и получение бонусов.
-*   **⚙️ Настройки:** Темная/Светлая тема, смена языка, настройка стиля чата.
+*   ** Реферальная система:** Приглашение друзей и получение бонусов.
+*   ** Настройки:** Темная/Светлая тема, смена языка, настройка стиля чата.
 
-### 🛠️ Технологический стек
+###  Технологический стек
 
 *   **Frontend:** Flutter (поддержка Android и Web).
 *   **State Management:** Provider.
@@ -108,7 +108,7 @@ You can download the latest APK from the [Releases Page](https://github.com/ultr
 *   **Ads:** Yandex Mobile Ads (реализованы стабы для Web-версии).
 *   **Analytics:** AppMetrica.
 
-### 🚀 Запуск проекта
+###  Запуск проекта
 
 Чтобы запустить проект локально:
 
@@ -139,7 +139,7 @@ You can download the latest APK from the [Releases Page](https://github.com/ultr
     flutter run
     ```
 
-### 📥 Скачать
+###  Скачать
 
 Скачать последнюю версию APK можно на странице [Releases](https://github.com/ultraswaglol/pixelka-ai/releases).
 
