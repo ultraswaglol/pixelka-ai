@@ -398,6 +398,58 @@ def _sanitize_label(raw_label: Any, user_text: str) -> str:
     return ""
 
 
+_RECURRENCE_PATTERNS: list[tuple[re.Pattern[str], Optional[str]]] = [
+    (re.compile(r"\b(?:каждый\s+день|ежедневн\w*)\b", re.IGNORECASE), "каждый день"),
+    (re.compile(r"\b(?:каждые\s+будни|по\s+будням|в\s+будни)\b", re.IGNORECASE), "по будням"),
+    (re.compile(r"\b(?:каждую\s+неделю|еженедельн\w*)\b", re.IGNORECASE), "каждую неделю"),
+    (re.compile(r"\b(?:каждый\s+месяц|ежемесячн\w*)\b", re.IGNORECASE), "каждый месяц"),
+    (
+        re.compile(
+            r"\bкажд(?:ый|ую|ое)\s+(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)\b",
+            re.IGNORECASE,
+        ),
+        None,
+    ),
+    (
+        re.compile(
+            r"\bпо\s+(?:понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)\b",
+            re.IGNORECASE,
+        ),
+        None,
+    ),
+    (re.compile(r"\bкаждое\s+\d{1,2}(?:-?е)?\s+числ[ао]\b", re.IGNORECASE), None),
+]
+
+
+def _infer_recurrence(user_text: str) -> Optional[str]:
+    """Deterministically extracts Russian recurrence rules missed by the 270M router."""
+    clean = (user_text or "").strip()
+    if not clean:
+        return None
+    for pat, normalized in _RECURRENCE_PATTERNS:
+        m = pat.search(clean)
+        if m:
+            return normalized or m.group(0).strip().lower()
+    return None
+
+
+def _reminder_text_is_grounded(reminder_text: str, user_text: str) -> bool:
+    """Rejects fast-path reminder texts containing hallucinated words absent from user_text."""
+    low_u = (user_text or "").lower().replace("ё", "е")
+    words = [
+        w
+        for w in re.findall(r"[а-яёa-z0-9]+", (reminder_text or "").lower().replace("ё", "е"))
+        if len(w) >= 4
+    ]
+    if not words:
+        return True
+    for w in words:
+        stem = w[:4] if len(w) >= 5 else w[:3]
+        if stem not in low_u:
+            return False
+    return True
+
+
 async def _try_fast_path(
     *,
     tool_name: str,
@@ -473,10 +525,14 @@ async def _try_fast_path(
             return None
         text = str(raw_args.get("text", "")).strip()
         when = str(raw_args.get("when", "")).strip()
-        recurrence = str(raw_args.get("recurrence", "")).strip() or None
+        recurrence = str(raw_args.get("recurrence", "")).strip() or _infer_recurrence(user_text)
         if not text:
             return None
-        when_utc = parse_reminder_when(when or "через 1 час", tz_offset_minutes=tz_offset_minutes)
+        # Escalate to cloud LLM if the 270M router hallucinated words not in user_text
+        if not _reminder_text_is_grounded(text, user_text):
+            return None
+        # Preserve original preposition/phrase when recurrence exists and when lacks it
+        when_utc = parse_reminder_when(when or user_text or "через 1 час", tz_offset_minutes=tz_offset_minutes)
         rid = db.create_reminder(
             account_id,
             text,
@@ -816,6 +872,22 @@ async def _run_cloud_loop(
         yield "data: [DONE]\n\n"
 
 
+def _schedule_router_log(db: Any, **kwargs: Any) -> None:
+    if not hasattr(db, "log_router_decision"):
+        return
+
+    async def _write() -> None:
+        try:
+            await asyncio.to_thread(db.log_router_decision, **kwargs)
+        except Exception:
+            pass
+
+    try:
+        asyncio.create_task(_write())
+    except RuntimeError:
+        pass
+
+
 async def run_agent_stream(
     *,
     messages: list[dict[str, Any]],
@@ -873,8 +945,14 @@ async def run_agent_stream(
     route = "route_multi"
     sub_intent: Optional[str] = None
     router_ms = 0
+    action = ""
+    tool_name = ""
+    raw_args: dict[str, Any] = {}
+    escalated_reason: Optional[str] = None
+    router_called = False
 
     if enable_router and user_text.strip():
+        router_called = True
         t0 = time.monotonic()
         r = await _call_layer0_router(gateway_base_url, gateway_headers, user_text, history)
         router_ms = int(r.get("latency_ms") or ((time.monotonic() - t0) * 1000))
@@ -895,6 +973,20 @@ async def run_agent_stream(
             if len(img_prompt) < 3:
                 img_prompt = user_text.strip()
             call_id = f"img_{uuid.uuid4().hex[:8]}"
+            _schedule_router_log(
+                db,
+                account_id=account_id,
+                thread_id=thread_id,
+                platform=norm_platform,
+                user_text=user_text,
+                router_action=action,
+                router_tool=tool_name or None,
+                router_args=raw_args or None,
+                router_ms=router_ms,
+                fast_path_used=True,
+                final_route="direct:generate_image",
+                escalated_reason=None if is_native_img else "fallback_img_trigger",
+            )
             yield _sse(
                 {
                     "type": "meta",
@@ -959,6 +1051,8 @@ async def run_agent_stream(
         # Native v3 route_reminders + safety-net guard if 270M ever confuses delete/move with create_reminder/set_alarm/chat
         if (action == "tool_call" and tool_name == "route_reminders") or is_reminder_management_request(user_text, history):
             route = "route_reminders"
+            if not (action == "tool_call" and tool_name == "route_reminders"):
+                escalated_reason = "reminder_mgmt_guard"
         elif action == "tool_call" and tool_name in DIRECT_FAST_TOOLS:
             fast_events = await _try_fast_path(
                 tool_name=tool_name,
@@ -974,6 +1068,19 @@ async def run_agent_stream(
                 tz_offset_minutes=eff_tz_min,
             )
             if fast_events is not None:
+                _schedule_router_log(
+                    db,
+                    account_id=account_id,
+                    thread_id=thread_id,
+                    platform=norm_platform,
+                    user_text=user_text,
+                    router_action=action,
+                    router_tool=tool_name or None,
+                    router_args=raw_args or None,
+                    router_ms=router_ms,
+                    fast_path_used=True,
+                    final_route=f"direct:{tool_name}",
+                )
                 yield _sse(
                     {
                         "type": "meta",
@@ -986,13 +1093,19 @@ async def run_agent_stream(
                     yield _sse(ev)
                 yield "data: [DONE]\n\n"
                 return
-            # Escalated from fast path (e.g., unknown city, informational question, or desktop alarm)
+            # Escalated from fast path (e.g., unknown city, informational question, ungrounded text, or desktop alarm)
             if _INFO_QUESTION_RE.search(user_text.strip()):
                 route = "route_chat"
+                escalated_reason = "info_question_guard"
+            elif tool_name == "create_reminder" and not _reminder_text_is_grounded(str(raw_args.get("text", "")), user_text):
+                route = "route_multi"
+                escalated_reason = "ungrounded_reminder_text"
             elif tool_name == "get_weather":
                 route = "route_search"
+                escalated_reason = "fast_path_declined"
             else:
                 route = "route_multi"
+                escalated_reason = "fast_path_declined"
         elif action == "tool_call" and tool_name:
             route = tool_name
             if tool_name == "route_lists_expenses":
@@ -1001,6 +1114,7 @@ async def run_agent_stream(
             reason = str(r.get("reason") or "")
             if reason.startswith("router_error:") or reason == "router_disabled":
                 route = "route_multi"
+                escalated_reason = reason
             else:
                 route = "route_chat"
 
@@ -1010,12 +1124,15 @@ async def run_agent_stream(
             recent_ctx = " ".join(str(m.get("content", "")).lower() for m in history[-2:])
             if _CHAT_HISTORY_QUERY_RE.search(user_text):
                 route = "route_memory"
+                escalated_reason = "chat_history_guard"
             elif re.search(r"\.(txt|csv|docx|md|json)\b", low_u) or re.search(
                 r"(?:создай|сделай|сохрани|сформируй)\s+[\w\s]{0,20}(?:файл|документ|таблиц)", low_u
             ):
                 route = "route_device_files"
+                escalated_reason = "file_guard"
             elif re.search(r"https?://", low_u):
                 route = "route_search"
+                escalated_reason = "url_guard"
             elif re.search(
                 r"\b(поменяй|измени|исправь|переименуй|удали|убери|отмени|перенеси|обнови|отредактируй)\b",
                 low_u,
@@ -1023,6 +1140,7 @@ async def run_agent_stream(
                 re.search(r"(трат|расход|покупк|список|списк|напоминан|памят|запис|описан|пометк|категор|сумм|пункт)", low_u)
                 or re.search(r"(трат|расход|покупк|список|списк|напоминан|запомнил|записал)", recent_ctx)
             ):
+                escalated_reason = "entity_edit_guard"
                 if re.search(r"(трат|расход|покупк|список|списк|описан|пометк|категор|сумм|пункт)", low_u + " " + recent_ctx):
                     route = "route_lists_expenses"
                 else:
@@ -1044,24 +1162,50 @@ async def run_agent_stream(
         }
     )
 
-    async for chunk in _run_cloud_loop(
-        working_messages=list(messages),
-        model=cloud_model,
-        tools=tools,
-        think=think,
-        account_id=account_id,
-        thread_id=thread_id,
-        history_user_text=history_user_text,
-        gateway_base_url=gateway_base_url,
-        gateway_headers=gateway_headers,
-        db=db,
-        public_base_url=public_base_url,
-        platform=norm_platform,
-        supports_tool_result=supports_tool_result,
-        tz_offset_minutes=eff_tz_min,
-        require_first_tool=(route in ("route_reminders", "route_lists_expenses", "route_memory")),
-    ):
-        yield chunk
+    cloud_tool_calls: list[dict[str, Any]] = []
+    try:
+        async for chunk in _run_cloud_loop(
+            working_messages=list(messages),
+            model=cloud_model,
+            tools=tools,
+            think=think,
+            account_id=account_id,
+            thread_id=thread_id,
+            history_user_text=history_user_text,
+            gateway_base_url=gateway_base_url,
+            gateway_headers=gateway_headers,
+            db=db,
+            public_base_url=public_base_url,
+            platform=norm_platform,
+            supports_tool_result=supports_tool_result,
+            tz_offset_minutes=eff_tz_min,
+            require_first_tool=(route in ("route_reminders", "route_lists_expenses", "route_memory")),
+        ):
+            if chunk.startswith("data: ") and '"tool_start"' in chunk:
+                try:
+                    ev = json.loads(chunk[6:].strip())
+                    if ev.get("type") == "tool_start":
+                        cloud_tool_calls.append({"name": ev.get("name"), "args": ev.get("args")})
+                except Exception:
+                    pass
+            yield chunk
+    finally:
+        if router_called:
+            _schedule_router_log(
+                db,
+                account_id=account_id,
+                thread_id=thread_id,
+                platform=norm_platform,
+                user_text=user_text,
+                router_action=action,
+                router_tool=tool_name or None,
+                router_args=raw_args or None,
+                router_ms=router_ms,
+                fast_path_used=False,
+                final_route=route,
+                escalated_reason=escalated_reason,
+                cloud_tool_calls=cloud_tool_calls or None,
+            )
 
 
 async def resume_agent_after_tool_result(

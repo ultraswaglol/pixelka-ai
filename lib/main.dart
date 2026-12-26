@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:ai_chat/src/config/app_config.dart';
 import 'package:ai_chat/src/data/services/ads/ad_service.dart';
 import 'package:ai_chat/src/data/services/notification_service.dart';
+import 'package:ai_chat/src/data/services/push_service.dart';
 import 'package:appmetrica_plugin/appmetrica_plugin.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -110,7 +111,8 @@ Future<void> main() async {
         await notificationService.init();
 
         await notificationService.scheduleInactivityNotification();
-        debugPrint("🟢 Notifications initialized and scheduled");
+        await PushService().init();
+        debugPrint("🟢 Notifications & Push initialized");
       } catch (e) {
         debugPrint("🔴 Notification Init Failed: $e");
       }

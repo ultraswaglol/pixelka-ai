@@ -170,12 +170,20 @@ class NotificationService {
     }
     if (rec.contains('weekly') ||
         rec.contains('еженед') ||
-        rec.contains('каждую неделю')) {
+        rec.contains('каждую неделю') ||
+        rec.contains('понедель') ||
+        rec.contains('вторник') ||
+        rec.contains('сред') ||
+        rec.contains('четверг') ||
+        rec.contains('пятниц') ||
+        rec.contains('суббот') ||
+        rec.contains('воскрес')) {
       return DateTimeComponents.dayOfWeekAndTime;
     }
     if (rec.contains('monthly') ||
         rec.contains('ежемесяч') ||
-        rec.contains('каждый месяц')) {
+        rec.contains('каждый месяц') ||
+        rec.contains('числ')) {
       return DateTimeComponents.dayOfMonthAndTime;
     }
     return null;

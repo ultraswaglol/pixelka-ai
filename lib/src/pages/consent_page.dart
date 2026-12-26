@@ -1,41 +1,19 @@
-import 'package:ai_chat/src/config/app_config.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/services/auth_service.dart';
-import 'web_view_page.dart';
+import 'legal_document_page.dart';
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/widgets/responsive_center.dart';
 
 class ConsentPage extends StatelessWidget {
   const ConsentPage({super.key});
 
-  void _openUrl(BuildContext context, String url, String title) {
-    if (url.isEmpty || url == 'URL_NOT_FOUND') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(
-                '${AppLocalizations.of(context)!.errorOpeningLink}: URL not configured.'),
-            backgroundColor: Colors.red),
-      );
-      return;
-    }
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => WebViewPage(url: url, title: title),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    // ИСПОЛЬЗУЕМ AppConfig
-    final tosUrl = AppConfig.tosUrl;
-    final privacyUrl = AppConfig.privacyUrl;
 
     return Scaffold(
       body: ResponsiveCenter(
@@ -68,7 +46,8 @@ class ConsentPage extends StatelessWidget {
                         decoration: TextDecoration.underline),
                     recognizer: TapGestureRecognizer()
                       ..onTap = () {
-                        _openUrl(context, tosUrl, l10n.termsOfServiceLinkText);
+                        LegalDocumentPage.show(
+                            context, LegalDocumentType.terms);
                       },
                   ),
                   TextSpan(text: l10n.consentMessagePart2),
@@ -79,8 +58,8 @@ class ConsentPage extends StatelessWidget {
                         decoration: TextDecoration.underline),
                     recognizer: TapGestureRecognizer()
                       ..onTap = () {
-                        _openUrl(
-                            context, privacyUrl, l10n.privacyPolicyLinkText);
+                        LegalDocumentPage.show(
+                            context, LegalDocumentType.privacy);
                       },
                   ),
                   TextSpan(text: l10n.consentMessagePart3),

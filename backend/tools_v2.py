@@ -1203,6 +1203,39 @@ def cleanup_old_generated_files() -> int:
     return removed
 
 
+WATERMARK_CROP_PX = 64
+
+
+def _crop_bottom_watermark(raw_bytes: bytes, mime: str, target_height: int) -> bytes:
+    """Crops the bottom strip where free image providers place their corner watermark."""
+    import io
+    try:
+        from PIL import Image
+    except ImportError:
+        return raw_bytes
+
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            img_w, img_h = img.size
+            if img_h >= target_height + WATERMARK_CROP_PX:
+                crop_px = WATERMARK_CROP_PX
+            else:
+                crop_px = max(48, int(round(img_h * 0.06)))
+            if img_h <= crop_px + 64:
+                return raw_bytes
+            cropped = img.crop((0, 0, img_w, img_h - crop_px))
+            out = io.BytesIO()
+            if "png" in mime:
+                cropped.save(out, format="PNG")
+            else:
+                if cropped.mode not in ("RGB", "L"):
+                    cropped = cropped.convert("RGB")
+                cropped.save(out, format="JPEG", quality=94, optimize=True)
+            return out.getvalue()
+    except Exception:
+        return raw_bytes
+
+
 async def generate_and_store_image(
     *,
     prompt: str,
@@ -1226,6 +1259,7 @@ async def generate_and_store_image(
         }
 
     cleanup_old_generated_files()
+    request_height = int(height) + WATERMARK_CROP_PX
     async with httpx.AsyncClient(timeout=75.0) as client:
         resp = await client.post(
             f"{gateway_base_url.rstrip('/')}/v1/images/generations",
@@ -1233,7 +1267,7 @@ async def generate_and_store_image(
             json={
                 "prompt": prompt.strip(),
                 "width": width,
-                "height": height,
+                "height": request_height,
                 "enhance_prompt": True,
             },
         )
@@ -1252,6 +1286,7 @@ async def generate_and_store_image(
 
     raw_bytes = base64.b64decode(items[0]["b64_json"])
     mime = str(items[0].get("mime_type") or "image/jpeg").lower()
+    raw_bytes = _crop_bottom_watermark(raw_bytes, mime, int(height))
     ext = ".png" if "png" in mime else ".jpg"
     stored_name = f"img_{uuid.uuid4().hex[:12]}{ext}"
     target_path = GENERATED_DIR / stored_name

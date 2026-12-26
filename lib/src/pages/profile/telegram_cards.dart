@@ -80,15 +80,48 @@ class TelegramLinkCard extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CopyableField(
-                    content: command,
-                    snackbarMessage: l10n.commandCopied,
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: auth.refreshConnectionCode,
-                    style: _buttonStyle(theme),
-                    child: Text(l10n.getNewCode),
+                  if (auth.telegramLinked) ...[
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.verified_rounded,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Аккаунт Telegram подключён',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    CopyableField(
+                      content: command,
+                      snackbarMessage: l10n.commandCopied,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: auth.refreshConnectionCode,
+                      style: _buttonStyle(theme),
+                      child: Text(l10n.getNewCode),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  TextButton.icon(
+                    onPressed: () => _showTelegramLoginDialog(context, auth),
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(
+                      auth.telegramLinked
+                          ? 'Войти в другой аккаунт Telegram'
+                          : 'Уже есть аккаунт? Войти по коду',
+                    ),
                   ),
                 ],
               );
@@ -148,4 +181,90 @@ ButtonStyle _buttonStyle(ThemeData theme) {
       borderRadius: BorderRadius.circular(12.0),
     ),
   );
+}
+
+Future<void> _showTelegramLoginDialog(
+  BuildContext context,
+  AuthService auth,
+) async {
+  final controller = TextEditingController();
+  String? errorText;
+  bool submitting = false;
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: const Text('Вход через Telegram'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Отправьте команду /login боту @pixelkaai_bot и введите 6-значный код:',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: InputDecoration(
+                    hintText: '123456',
+                    border: const OutlineInputBorder(),
+                    errorText: errorText,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: submitting
+                    ? null
+                    : () => Navigator.of(dialogContext).pop(),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        setState(() {
+                          submitting = true;
+                          errorText = null;
+                        });
+                        final err =
+                            await auth.loginWithTelegramCode(controller.text);
+                        if (!dialogContext.mounted) return;
+                        if (err == null) {
+                          Navigator.of(dialogContext).pop();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Аккаунт Telegram восстановлен!'),
+                              ),
+                            );
+                          }
+                        } else {
+                          setState(() {
+                            submitting = false;
+                            errorText = err;
+                          });
+                        }
+                      },
+                child: submitting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Войти'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+  controller.dispose();
 }

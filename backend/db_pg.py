@@ -206,6 +206,18 @@ class UnifiedPostgresDB:
                         (target_id, android_acc_id),
                     )
                     cur.execute("DELETE FROM pixelka_thread_summaries WHERE account_id = %s::uuid", (android_acc_id,))
+                    cur.execute("SELECT to_regclass('public.pixelka_push_tokens') AS reg")
+                    if cur.fetchone()["reg"] is not None:
+                        cur.execute(
+                            """
+                            INSERT INTO pixelka_push_tokens (account_id, token, platform, updated_at)
+                            SELECT %s::uuid, token, platform, updated_at
+                            FROM pixelka_push_tokens WHERE account_id = %s::uuid
+                            ON CONFLICT (account_id, token) DO NOTHING
+                            """,
+                            (target_id, android_acc_id),
+                        )
+                        cur.execute("DELETE FROM pixelka_push_tokens WHERE account_id = %s::uuid", (android_acc_id,))
                     for tbl in ("pixelka_messages", "pixelka_user_facts", "pixelka_reminders"):
                         cur.execute(f"UPDATE {tbl} SET chat_id = %s WHERE account_id = %s::uuid AND chat_id IS NULL", (telegram_chat_id, target_id))
                     cur.execute("UPDATE pixelka_link_codes SET used_at = %s WHERE code = %s", (now, link["code"]))
@@ -224,6 +236,66 @@ class UnifiedPostgresDB:
                     final_id = android_acc_id
             conn.commit()
         return {"ok": True, "account_id": final_id}
+
+    def create_login_code(self, telegram_chat_id: int, ttl_minutes: int = 10) -> str:
+        """Creates a short-lived 6-digit login code for restoring a Telegram account on Android."""
+        acc = self.ensure_telegram_account(telegram_chat_id)
+        expires = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=ttl_minutes)
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                for _ in range(10):
+                    digits = f"{secrets.randbelow(1_000_000):06d}"
+                    db_code = f"LG-{digits}"
+                    cur.execute(
+                        """
+                        INSERT INTO pixelka_link_codes (code, account_id, expires_at)
+                        VALUES (%s, %s::uuid, %s)
+                        ON CONFLICT (code) DO NOTHING
+                        RETURNING code
+                        """,
+                        (db_code, acc["account_id"], expires),
+                    )
+                    if cur.fetchone():
+                        conn.commit()
+                        return digits
+        raise RuntimeError("Could not generate unique login code")
+
+    def consume_login_code(self, code: str) -> Optional[dict[str, Any]]:
+        """Atomically validates and consumes a Telegram login code, returning the linked account."""
+        cleaned = re.sub(r"[^0-9A-Za-z]", "", (code or "").strip().upper())
+        if cleaned.startswith("LG"):
+            cleaned = cleaned[2:]
+        if not re.fullmatch(r"\d{6}", cleaned):
+            return None
+        db_code = f"LG-{cleaned}"
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE pixelka_link_codes
+                    SET used_at = %s
+                    WHERE code = %s AND used_at IS NULL AND expires_at >= %s
+                    RETURNING account_id::text AS account_id
+                    """,
+                    (now, db_code, now),
+                )
+                link = cur.fetchone()
+                if not link:
+                    return None
+                cur.execute(
+                    """
+                    SELECT id::text AS account_id, telegram_chat_id, device_id,
+                           subscription_level, requests_used, generated_image,
+                           end_date, requests_month_start, referral_code, referral_balance
+                    FROM pixelka_accounts
+                    WHERE id = %s::uuid AND telegram_chat_id IS NOT NULL
+                    """,
+                    (link["account_id"],),
+                )
+                acc = cur.fetchone()
+            conn.commit()
+        return dict(acc) if acc else None
 
     def get_usage(self, account_id: str) -> int:
         acc = self.get_account(account_id)
@@ -1628,3 +1700,169 @@ class UnifiedPostgresDB:
                 ok = cur.rowcount > 0
             conn.commit()
         return ok
+
+    # -------------------- Layer-0 Router Telemetry --------------------
+
+    def ensure_router_logs_table(self) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS pixelka_router_logs (
+                        id BIGSERIAL PRIMARY KEY,
+                        created_at TIMESTAMP NOT NULL DEFAULT (NOW() AT TIME ZONE 'utc'),
+                        account_id UUID NULL,
+                        thread_id TEXT NULL,
+                        platform TEXT NOT NULL DEFAULT 'android',
+                        user_text TEXT NOT NULL,
+                        router_action TEXT NULL,
+                        router_tool TEXT NULL,
+                        router_args JSONB NULL,
+                        router_ms INTEGER NULL,
+                        fast_path_used BOOLEAN NOT NULL DEFAULT FALSE,
+                        final_route TEXT NULL,
+                        escalated_reason TEXT NULL,
+                        cloud_tool_calls JSONB NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_pixelka_router_logs_created_at
+                        ON pixelka_router_logs (created_at DESC);
+                    """
+                )
+            conn.commit()
+
+    def log_router_decision(
+        self,
+        *,
+        account_id: Optional[str],
+        thread_id: Optional[str],
+        platform: str,
+        user_text: str,
+        router_action: Optional[str],
+        router_tool: Optional[str],
+        router_args: Optional[dict[str, Any]],
+        router_ms: Optional[int],
+        fast_path_used: bool,
+        final_route: Optional[str],
+        escalated_reason: Optional[str] = None,
+        cloud_tool_calls: Optional[list[dict[str, Any]]] = None,
+    ) -> None:
+        import json
+
+        if not getattr(self, "_router_logs_ready", False):
+            self.ensure_router_logs_table()
+            self._router_logs_ready = True
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO pixelka_router_logs (
+                        account_id, thread_id, platform, user_text,
+                        router_action, router_tool, router_args, router_ms,
+                        fast_path_used, final_route, escalated_reason, cloud_tool_calls
+                    )
+                    VALUES (%s::uuid, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s::jsonb)
+                    """,
+                    (
+                        account_id,
+                        thread_id,
+                        platform,
+                        user_text[:4000],
+                        router_action,
+                        router_tool,
+                        json.dumps(router_args, ensure_ascii=False) if router_args is not None else None,
+                        router_ms,
+                        bool(fast_path_used),
+                        final_route,
+                        escalated_reason,
+                        json.dumps(cloud_tool_calls, ensure_ascii=False) if cloud_tool_calls else None,
+                    ),
+                )
+            conn.commit()
+
+    # -------------------- Push Tokens (FCM) & Account Deletion --------------------
+
+    def ensure_push_tokens_table(self) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS pixelka_push_tokens (
+                        id BIGSERIAL PRIMARY KEY,
+                        account_id UUID NOT NULL,
+                        token TEXT NOT NULL,
+                        platform TEXT NOT NULL DEFAULT 'android',
+                        updated_at TIMESTAMP NOT NULL DEFAULT (NOW() AT TIME ZONE 'utc'),
+                        UNIQUE (account_id, token)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_pixelka_push_tokens_account
+                        ON pixelka_push_tokens (account_id);
+                    """
+                )
+            conn.commit()
+
+    def register_push_token(
+        self, account_id: str, token: str, platform: str = "android"
+    ) -> dict[str, Any]:
+        if not getattr(self, "_push_tokens_ready", False):
+            self.ensure_push_tokens_table()
+            self._push_tokens_ready = True
+        clean_token = token.strip()
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                # Rebind token to the latest signed-in account on this device
+                cur.execute(
+                    "DELETE FROM pixelka_push_tokens WHERE token = %s AND account_id <> %s::uuid",
+                    (clean_token, account_id),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO pixelka_push_tokens (account_id, token, platform, updated_at)
+                    VALUES (%s::uuid, %s, %s, (NOW() AT TIME ZONE 'utc'))
+                    ON CONFLICT (account_id, token) DO UPDATE
+                    SET platform = EXCLUDED.platform,
+                        updated_at = (NOW() AT TIME ZONE 'utc')
+                    """,
+                    (account_id, clean_token, (platform or "android").strip().lower()[:24]),
+                )
+            conn.commit()
+        return {"ok": True}
+
+    def get_push_tokens(self, account_id: str) -> list[str]:
+        if not getattr(self, "_push_tokens_ready", False):
+            self.ensure_push_tokens_table()
+            self._push_tokens_ready = True
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT token FROM pixelka_push_tokens WHERE account_id = %s::uuid ORDER BY updated_at DESC",
+                    (account_id,),
+                )
+                rows = cur.fetchall()
+        return [str(r["token"]) for r in rows if r.get("token")]
+
+    def delete_account(self, account_id: str) -> dict[str, Any]:
+        """Permanently deletes an account and all associated user data."""
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                for tbl in (
+                    "pixelka_messages",
+                    "pixelka_user_facts",
+                    "pixelka_reminders",
+                    "pixelka_lists",
+                    "pixelka_expenses",
+                    "pixelka_document_chunks",
+                    "pixelka_thread_summaries",
+                    "pixelka_link_codes",
+                ):
+                    cur.execute(f"DELETE FROM {tbl} WHERE account_id = %s::uuid", (account_id,))
+                for opt_tbl in ("pixelka_push_tokens", "pixelka_router_logs"):
+                    cur.execute("SELECT to_regclass(%s) AS reg", (f"public.{opt_tbl}",))
+                    if cur.fetchone()["reg"] is not None:
+                        cur.execute(
+                            f"DELETE FROM {opt_tbl} WHERE account_id = %s::uuid",
+                            (account_id,),
+                        )
+                cur.execute("DELETE FROM pixelka_accounts WHERE id = %s::uuid", (account_id,))
+                deleted = cur.rowcount > 0
+            conn.commit()
+        return {"ok": True, "deleted": deleted}

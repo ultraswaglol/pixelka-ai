@@ -2,6 +2,7 @@ import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/widgets/responsive_center.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'profile/delete_account_card.dart';
 import 'profile/memory_card.dart';
 import 'profile/settings_card.dart';
 import 'profile/telegram_cards.dart';
@@ -34,6 +35,8 @@ class ProfilePage extends StatelessWidget {
             TelegramLinkCard(),
             SizedBox(height: 16),
             TelegramCommunityCard(),
+            SizedBox(height: 16),
+            LegalAndAccountCard(),
           ],
         ),
       ),

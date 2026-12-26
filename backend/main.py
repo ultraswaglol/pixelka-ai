@@ -218,6 +218,16 @@ class TelegramAuthRequest(BaseModel):
     telegram_chat_id: int
 
 
+class LoginByTelegramCodeRequest(BaseModel):
+    code: str = Field(..., min_length=4, max_length=16)
+
+
+class RegisterPushTokenRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=512)
+    platform: str = "android"
+    userId: Optional[str] = None
+
+
 class ChatRequest(BaseModel):
     text: str = Field(..., max_length=12000)
     userId: Optional[str] = None
@@ -380,6 +390,53 @@ async def link_telegram_account(req: LinkTelegramRequest) -> dict[str, Any]:
     if not res.get("ok"):
         raise HTTPException(status_code=400, detail="Код недействителен или истёк.")
     return res
+
+
+@app.post("/api/v1/auth/telegram_login_code", dependencies=[Depends(verify_internal_bot_token)])
+async def create_telegram_login_code(req: TelegramAuthRequest) -> dict[str, Any]:
+    code = db.create_login_code(req.telegram_chat_id, ttl_minutes=10)
+    return {
+        "code": code,
+        "expires_in_minutes": 10,
+    }
+
+
+@app.post("/api/v1/auth/login_by_code")
+async def login_by_telegram_code(req: LoginByTelegramCodeRequest, request: Request) -> dict[str, Any]:
+    ip = get_client_ip(request)
+    rate_limiter.check(f"login_code_ip:{ip}", limit=10, window_sec=60)
+    acc = db.consume_login_code(req.code)
+    if not acc:
+        raise HTTPException(status_code=400, detail="Код недействителен или истёк.")
+    token = create_jwt(
+        {"sub": acc["account_id"], "telegram_chat_id": acc["telegram_chat_id"], "purpose": "auth"}
+    )
+    return {
+        "token": token,
+        "account_id": acc["account_id"],
+        "telegram_linked": True,
+        "referral_code": acc.get("referral_code"),
+        "expires_in": JWT_TTL_SECONDS,
+    }
+
+
+@app.post("/api/v1/push/register")
+async def register_push_token(
+    req: RegisterPushTokenRequest,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    ctx = resolve_auth_context(request, authorization, req.userId, db)
+    return db.register_push_token(ctx["account_id"], req.token, platform=req.platform)
+
+
+@app.delete("/api/v1/account")
+async def delete_user_account(
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    ctx = resolve_auth_context(request, authorization, None, db)
+    return db.delete_account(ctx["account_id"])
 
 
 # -------------------- Chat & Agent Streaming --------------------

@@ -93,10 +93,11 @@ class ClientToolRegistry {
         recurrence: recurrence.isEmpty ? null : recurrence,
       );
       final formatted = DateFormat('dd.MM в HH:mm').format(whenLocal);
+      final recSuffix = recurrence.isNotEmpty ? ' ($recurrence)' : '';
       return ClientActionResult(
         ok: res.ok,
         message: res.ok
-            ? 'Уведомление на телефоне: $formatted'
+            ? 'Уведомление на телефоне: $formatted$recSuffix'
             : res.message,
       );
     }

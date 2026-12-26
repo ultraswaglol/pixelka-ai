@@ -50,6 +50,12 @@ class AppConfig {
 
   static String get linkCodeUrl => '$apiBaseUrl/api/v1/auth/link_code';
 
+  static String get loginByCodeUrl => '$apiBaseUrl/api/v1/auth/login_by_code';
+
+  static String get pushRegisterUrl => '$apiBaseUrl/api/v1/push/register';
+
+  static String get deleteAccountUrl => '$apiBaseUrl/api/v1/account';
+
   static String get toolResultUrl => _deriveFromChat('/chat/tool_result');
 
   static String get memoryBaseUrl => _deriveFromChat('/memory');
