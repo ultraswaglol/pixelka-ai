@@ -49,6 +49,9 @@ class ClientActionEvent extends AgentEvent {
   final String subtitle;
   final Map<String, dynamic> params;
   final bool requiresConfirmation;
+  final bool awaitsResult;
+  final String? runId;
+  final String? callId;
 
   const ClientActionEvent({
     required this.id,
@@ -57,6 +60,9 @@ class ClientActionEvent extends AgentEvent {
     this.subtitle = '',
     this.params = const {},
     this.requiresConfirmation = true,
+    this.awaitsResult = false,
+    this.runId,
+    this.callId,
   });
 
   ClientActionItem toItem() => ClientActionItem(
@@ -66,7 +72,22 @@ class ClientActionEvent extends AgentEvent {
         subtitle: subtitle,
         params: params,
         requiresConfirmation: requiresConfirmation,
+        awaitsResult: awaitsResult,
+        runId: runId,
+        callId: callId,
       );
+}
+
+class AwaitingToolResultEvent extends AgentEvent {
+  final String runId;
+  final String callId;
+  final String toolName;
+
+  const AwaitingToolResultEvent({
+    required this.runId,
+    required this.callId,
+    required this.toolName,
+  });
 }
 
 class FileGeneratedEvent extends AgentEvent {
@@ -86,6 +107,9 @@ class ClientActionItem {
   final String subtitle;
   final Map<String, dynamic> params;
   final bool requiresConfirmation;
+  final bool awaitsResult;
+  final String? runId;
+  final String? callId;
   final String status; // 'pending' | 'executed' | 'cancelled' | 'error'
   final String? resultMessage;
   final String? output;
@@ -97,6 +121,9 @@ class ClientActionItem {
     this.subtitle = '',
     this.params = const {},
     this.requiresConfirmation = true,
+    this.awaitsResult = false,
+    this.runId,
+    this.callId,
     this.status = 'pending',
     this.resultMessage,
     this.output,
@@ -114,6 +141,9 @@ class ClientActionItem {
       subtitle: subtitle,
       params: params,
       requiresConfirmation: requiresConfirmation,
+      awaitsResult: awaitsResult,
+      runId: runId,
+      callId: callId,
       status: status ?? this.status,
       resultMessage: resultMessage ?? this.resultMessage,
       output: output ?? this.output,

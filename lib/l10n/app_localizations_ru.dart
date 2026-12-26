@@ -436,7 +436,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get communitySubtitle =>
-      'Подпишитесь на новости и обращайтесь в поддержку, если возникнут вопросы.';
+      'Подпишитесь на наш Telegram-канал, чтобы следить за новостями и обновлениями.';
 
   @override
   String get channelLink => 'Наш канал';

@@ -1,8 +1,10 @@
+import 'package:ai_chat/src/data/services/notification_service.dart';
 import 'package:ai_chat/src/models/agent_event.dart';
 import 'package:ai_chat/src/utils/dart_tools/dart_tools.dart';
 import 'package:ai_chat/src/utils/device_runtime/device_runtime.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ClientActionResult {
@@ -67,6 +69,37 @@ class ClientToolRegistry {
   static Future<ClientActionResult> execute(ClientActionItem item) async {
     final action = item.action;
     final params = item.params;
+
+    // Локальное уведомление для напоминаний (автономно на телефоне, без Telegram)
+    if (action == 'create_reminder') {
+      final text = (params['text'] ?? 'Напоминание').toString().trim();
+      final whenIso = (params['when_iso'] ?? '').toString().trim();
+      final recurrence = (params['recurrence'] ?? '').toString().trim();
+      final rawId = params['id'];
+      final id = rawId is num
+          ? rawId.toInt()
+          : (DateTime.now().millisecondsSinceEpoch % 900000);
+
+      DateTime? whenLocal;
+      if (whenIso.isNotEmpty) {
+        whenLocal = DateTime.tryParse(whenIso)?.toLocal();
+      }
+      whenLocal ??= DateTime.now().add(const Duration(hours: 1));
+
+      final res = await NotificationService().scheduleReminder(
+        id: id,
+        text: text.isEmpty ? 'Напоминание' : text,
+        whenLocal: whenLocal,
+        recurrence: recurrence.isEmpty ? null : recurrence,
+      );
+      final formatted = DateFormat('dd.MM в HH:mm').format(whenLocal);
+      return ClientActionResult(
+        ok: res.ok,
+        message: res.ok
+            ? 'Уведомление на телефоне: $formatted'
+            : res.message,
+      );
+    }
 
     // Чистые Dart-инструменты (Android / iOS / Desktop)
     if (action == 'manage_files') {

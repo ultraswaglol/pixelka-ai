@@ -914,7 +914,7 @@ abstract class AppLocalizations {
   /// Subtitle for the community resources page
   ///
   /// In en, this message translates to:
-  /// **'Subscribe for news and contact support if you have questions.'**
+  /// **'Subscribe to our Telegram channel for news and updates.'**
   String get communitySubtitle;
 
   /// Button for channel link

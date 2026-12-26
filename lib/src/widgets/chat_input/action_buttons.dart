@@ -22,13 +22,21 @@ class SendButton extends StatelessWidget {
         ? theme.colorScheme.onSurfaceVariant.withAlpha(100)
         : theme.colorScheme.onPrimary;
 
-    return CircleAvatar(
-      radius: 24,
-      backgroundColor: bgColor,
-      child: IconButton(
-        icon: const Icon(Icons.arrow_upward_rounded),
-        color: iconColor,
-        onPressed: isDisabled ? null : onPressed,
+    return SizedBox(
+      width: 38,
+      height: 38,
+      child: Material(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(11),
+          onTap: isDisabled ? null : onPressed,
+          child: Icon(
+            Icons.arrow_upward_rounded,
+            size: 20,
+            color: iconColor,
+          ),
+        ),
       ),
     );
   }
@@ -46,13 +54,21 @@ class StopButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return CircleAvatar(
-      radius: 24,
-      backgroundColor: theme.colorScheme.errorContainer,
-      child: IconButton(
-        icon: const Icon(Icons.stop_rounded),
-        color: theme.colorScheme.onErrorContainer,
-        onPressed: onPressed,
+    return SizedBox(
+      width: 38,
+      height: 38,
+      child: Material(
+        color: theme.colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(11),
+          onTap: onPressed,
+          child: Icon(
+            Icons.stop_rounded,
+            size: 20,
+            color: theme.colorScheme.onErrorContainer,
+          ),
+        ),
       ),
     );
   }
@@ -64,6 +80,7 @@ class RecordButton extends StatelessWidget {
   final GestureLongPressStartCallback? onLongPressStart;
   final GestureLongPressEndCallback? onLongPressEnd;
   final GestureLongPressMoveUpdateCallback? onLongPressMoveUpdate;
+  final VoidCallback? onLongPressCancel;
   final VoidCallback? onTap;
 
   const RecordButton({
@@ -73,6 +90,7 @@ class RecordButton extends StatelessWidget {
     this.onLongPressStart,
     this.onLongPressEnd,
     this.onLongPressMoveUpdate,
+    this.onLongPressCancel,
     this.onTap,
   });
 
@@ -97,14 +115,21 @@ class RecordButton extends StatelessWidget {
       onLongPressStart: onLongPressStart,
       onLongPressEnd: onLongPressEnd,
       onLongPressMoveUpdate: onLongPressMoveUpdate,
+      onLongPressCancel: onLongPressCancel,
       onTap: onTap,
-      child: CircleAvatar(
-        radius: 24,
-        backgroundColor: backgroundColor,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(11),
+        ),
         child: Icon(
           isRecording && isCancelling
-              ? Icons.delete_outline
-              : Icons.mic_rounded,
+              ? Icons.delete_outline_rounded
+              : Icons.mic_none_rounded,
+          size: 21,
           color: iconColor,
         ),
       ),
@@ -135,13 +160,18 @@ class AttachmentButton extends StatelessWidget {
       tooltip: 'Прикрепить',
       position: PopupMenuPosition.over,
       offset: const Offset(0, -110),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      icon: Icon(
-        Icons.add_circle_outline_rounded,
-        size: 28,
-        color: isDisabled
-            ? theme.colorScheme.onSurfaceVariant.withAlpha(100)
-            : theme.colorScheme.onSurfaceVariant,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Icon(
+          Icons.add_rounded,
+          size: 23,
+          color: isDisabled
+              ? theme.colorScheme.onSurfaceVariant.withAlpha(90)
+              : theme.colorScheme.onSurfaceVariant,
+        ),
       ),
       onSelected: (type) {
         switch (type) {

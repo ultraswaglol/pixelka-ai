@@ -37,7 +37,6 @@ class ReferralService extends ChangeNotifier {
 
   final String _referralUrl = AppConfig.referralUrl;
   final String _applyReferralUrl = AppConfig.applyReferralUrl;
-  final String _apiToken = AppConfig.apiToken;
 
   ReferralService(this._authService) {
     _authService.addListener(_onAuthServiceChanged);
@@ -71,12 +70,13 @@ class ReferralService extends ChangeNotifier {
 
     for (int i = 0; i < maxRetries; i++) {
       try {
+        final authHeader = await AuthService.ensureAuthorizationHeader();
         final response = await http
             .post(
               Uri.parse(_referralUrl),
               headers: {
                 'Content-Type': 'application/json',
-                if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
+                'Authorization': ?authHeader,
               },
               body: json.encode({'userId': _authService.userId}),
             )
@@ -118,11 +118,12 @@ class ReferralService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final authHeader = await AuthService.ensureAuthorizationHeader();
       final response = await http.post(
         Uri.parse(_applyReferralUrl),
         headers: {
           'Content-Type': 'application/json',
-          if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
+          'Authorization': ?authHeader,
         },
         body: json.encode({
           'userId': _authService.userId,

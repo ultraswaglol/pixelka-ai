@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class SttService {
   final String _sttUrl = AppConfig.sttUrl;
-  final String _apiToken = AppConfig.apiToken;
 
   Future<Map<String, String?>?> getTranscriptionAndResponse(
     String filePath,
@@ -22,9 +22,10 @@ class SttService {
 
     try {
       final request = http.MultipartRequest('POST', Uri.parse(_sttUrl));
+      final authHeader = await AuthService.ensureAuthorizationHeader();
 
-      if (_apiToken.isNotEmpty) {
-        request.headers['Authorization'] = _apiToken;
+      if (authHeader != null) {
+        request.headers['Authorization'] = authHeader;
       }
 
       request.fields['userId'] = userId;

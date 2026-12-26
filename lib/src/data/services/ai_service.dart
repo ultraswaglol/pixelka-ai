@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:ai_chat/src/models/agent_event.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -17,9 +18,24 @@ class ApiException implements Exception {
 class AIService {
   final String _chatUrl = AppConfig.chatUrl;
   final String _chatStreamUrl = AppConfig.chatStreamUrl;
+  final String _toolResultUrl = AppConfig.toolResultUrl;
   final String _visionUrl = AppConfig.visionUrl;
   final String _ttsUrl = AppConfig.ttsUrl;
-  final String _apiToken = AppConfig.apiToken;
+
+  Future<Map<String, String>> _authHeaders({
+    bool jsonContent = false,
+    bool sseAccept = false,
+    bool forceRefresh = false,
+  }) async {
+    final auth = await AuthService.ensureAuthorizationHeader(
+      forceRefresh: forceRefresh,
+    );
+    return {
+      if (jsonContent) 'Content-Type': 'application/json',
+      if (sseAccept) 'Accept': 'text/event-stream',
+      'Authorization': ?auth,
+    };
+  }
 
   String _currentPlatform() {
     if (kIsWeb) return 'web';
@@ -87,10 +103,7 @@ class AIService {
       await http
           .post(
             _resolvePopTurnUri(),
-            headers: {
-              'Content-Type': 'application/json',
-              if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
-            },
+            headers: await _authHeaders(jsonContent: true),
             body: json.encode({
               'userId': userId,
               'chatId': chatId,
@@ -201,7 +214,21 @@ class AIService {
                   ? Map<String, dynamic>.from(decoded['params'] as Map)
                   : const {},
               requiresConfirmation: decoded['requiresConfirmation'] != false,
+              awaitsResult: decoded['awaitsResult'] == true,
+              runId: decoded['run_id']?.toString(),
+              callId: decoded['call_id']?.toString(),
             );
+          case 'awaiting_tool_result':
+            final rid = decoded['run_id']?.toString() ?? '';
+            if (rid.isNotEmpty) {
+              yield AwaitingToolResultEvent(
+                runId: rid,
+                callId: decoded['call_id']?.toString() ?? '',
+                toolName: decoded['tool_name']?.toString() ?? '',
+              );
+            }
+          case 'meta':
+            break;
           case 'file':
             final fileName = decoded['fileName']?.toString() ?? 'file';
             final fileUrl = decoded['fileUrl']?.toString() ?? '';
@@ -230,26 +257,74 @@ class AIService {
     String chatId, {
     bool think = false,
     bool autoExecute = false,
+    bool supportsToolResult = false,
   }) async* {
     if (_chatStreamUrl == 'URL_NOT_FOUND') {
       throw const ApiException('Не найден URL бэкенда чата в конфигурации.');
     }
 
+    final payload = json.encode({
+      'text': userMessage,
+      'userId': userId,
+      'chatId': chatId,
+      'think': think,
+      'platform': _currentPlatform(),
+      'autoExecute': autoExecute,
+      'supportsToolResult': supportsToolResult,
+      'tzOffsetMinutes': DateTime.now().timeZoneOffset.inMinutes,
+    });
+
     final client = http.Client();
     try {
-      final request = http.Request('POST', Uri.parse(_chatStreamUrl));
-      request.headers.addAll({
-        'Content-Type': 'application/json',
-        'Accept': 'text/event-stream',
-        if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
-      });
+      Future<http.StreamedResponse> sendOnce({bool forceRefresh = false}) async {
+        final request = http.Request('POST', Uri.parse(_chatStreamUrl));
+        request.headers.addAll(await _authHeaders(
+          jsonContent: true,
+          sseAccept: true,
+          forceRefresh: forceRefresh,
+        ));
+        request.body = payload;
+        return client.send(request).timeout(const Duration(seconds: 180));
+      }
+
+      var streamedResponse = await sendOnce();
+      if (streamedResponse.statusCode == 401) {
+        await streamedResponse.stream.drain<void>();
+        streamedResponse = await sendOnce(forceRefresh: true);
+      }
+
+      if (streamedResponse.statusCode != 200) {
+        final errBody = await streamedResponse.stream.bytesToString();
+        debugPrint(
+            'Stream Chat API error: ${streamedResponse.statusCode} | $errBody');
+        throw ApiException(
+            _extractServerError(streamedResponse.statusCode, errBody));
+      }
+
+      yield* _parseStreamedResponse(streamedResponse);
+    } finally {
+      client.close();
+    }
+  }
+
+  Stream<AgentEvent> streamToolResult({
+    required String runId,
+    required String callId,
+    required dynamic result,
+    required String userId,
+  }) async* {
+    final client = http.Client();
+    try {
+      final request = http.Request('POST', Uri.parse(_toolResultUrl));
+      request.headers.addAll(await _authHeaders(
+        jsonContent: true,
+        sseAccept: true,
+      ));
       request.body = json.encode({
-        'text': userMessage,
+        'run_id': runId,
+        'call_id': callId,
+        'result': result,
         'userId': userId,
-        'chatId': chatId,
-        'think': think,
-        'platform': _currentPlatform(),
-        'autoExecute': autoExecute,
       });
 
       final streamedResponse =
@@ -258,7 +333,7 @@ class AIService {
       if (streamedResponse.statusCode != 200) {
         final errBody = await streamedResponse.stream.bytesToString();
         debugPrint(
-            'Stream Chat API error: ${streamedResponse.statusCode} | $errBody');
+            'Stream ToolResult API error: ${streamedResponse.statusCode} | $errBody');
         throw ApiException(
             _extractServerError(streamedResponse.statusCode, errBody));
       }
@@ -286,10 +361,7 @@ class AIService {
     final client = http.Client();
     try {
       final request = http.MultipartRequest('POST', _resolveFileStreamUri());
-      request.headers.addAll({
-        'Accept': 'text/event-stream',
-        if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
-      });
+      request.headers.addAll(await _authHeaders(sseAccept: true));
 
       request.fields['userId'] = userId;
       request.fields['chatId'] = chatId;
@@ -345,10 +417,7 @@ class AIService {
     final client = http.Client();
     try {
       final request = http.MultipartRequest('POST', _resolveVisionStreamUri());
-      request.headers.addAll({
-        'Accept': 'text/event-stream',
-        if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
-      });
+      request.headers.addAll(await _authHeaders(sseAccept: true));
 
       request.fields['userId'] = userId;
       request.fields['chatId'] = chatId;
@@ -408,10 +477,7 @@ class AIService {
       final response = await http
           .post(
             Uri.parse(_chatUrl),
-            headers: {
-              'Content-Type': 'application/json',
-              if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
-            },
+            headers: await _authHeaders(jsonContent: true),
             body: json.encode({
               'text': userMessage,
               'userId': userId,
@@ -469,9 +535,7 @@ class AIService {
 
     try {
       final request = http.MultipartRequest('POST', Uri.parse(_visionUrl));
-      if (_apiToken.isNotEmpty) {
-        request.headers['Authorization'] = _apiToken;
-      }
+      request.headers.addAll(await _authHeaders());
 
       if (prompt != null && prompt.isNotEmpty) {
         request.fields['prompt'] = prompt;
@@ -531,10 +595,7 @@ class AIService {
       final response = await http
           .post(
             Uri.parse(_ttsUrl),
-            headers: {
-              'Content-Type': 'application/json',
-              if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
-            },
+            headers: await _authHeaders(jsonContent: true),
             body: json.encode({'text': text}),
           )
           .timeout(const Duration(seconds: 60));

@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 import 'package:ai_chat/l10n/app_localizations.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DateSeparator extends StatelessWidget {
   final DateTime date;
@@ -9,7 +9,6 @@ class DateSeparator extends StatelessWidget {
 
   String _formatDate(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-
     final locale = Localizations.localeOf(context).languageCode;
 
     final now = DateTime.now();
@@ -32,19 +31,16 @@ class DateSeparator extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 12.0),
-        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withAlpha(128),
-          borderRadius: BorderRadius.circular(12.0),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14.0),
         child: Text(
-          _formatDate(context),
+          _formatDate(context).toUpperCase(),
           style: TextStyle(
-            color: theme.colorScheme.onSurface.withAlpha(178),
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+            fontFamily: 'monospace',
+            color: theme.colorScheme.onSurfaceVariant.withAlpha(175),
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 1.2,
           ),
         ),
       ),

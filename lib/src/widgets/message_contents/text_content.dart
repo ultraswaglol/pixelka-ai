@@ -420,8 +420,8 @@ class _AgentStepsBlockState extends State<_AgentStepsBlock> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final bgColor =
-        isDark ? Colors.white.withAlpha(10) : Colors.black.withAlpha(8);
-    final borderColor = theme.dividerColor.withAlpha(90);
+        isDark ? const Color(0xFF0B0B0E) : const Color(0xFFF3F3F8);
+    final borderColor = theme.dividerColor.withAlpha(isDark ? 155 : 185);
     final mutedColor = theme.colorScheme.onSurfaceVariant;
 
     final runningStep = widget.steps.cast<_AgentStepItem?>().firstWhere(
@@ -434,14 +434,14 @@ class _AgentStepsBlockState extends State<_AgentStepsBlock> {
         ? '${runningStep.label}...'
         : widget.steps.length == 1
             ? widget.steps.first.label
-            : 'Действий агента: ${widget.steps.length}';
+            : 'Выполнено шагов: ${widget.steps.length}';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: borderColor, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -450,7 +450,7 @@ class _AgentStepsBlockState extends State<_AgentStepsBlock> {
           InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               child: Row(
                 children: [
                   if (isRunning)

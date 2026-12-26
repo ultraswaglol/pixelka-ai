@@ -19,6 +19,10 @@ migrate_working_dir/
 .idea/
 .env
 .env.old
+.env.bak*
+*.jks
+*.keystore
+key.properties
 android/key.properties
 android/local.properties
 android/upload-keystore.jks

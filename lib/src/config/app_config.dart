@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppConfig {
+  static const String defaultBaseUrl = 'https://prochain.duckdns.org/pixelka-api';
+
   static String _getDotEnv(String key) {
     if (kIsWeb || !dotenv.isInitialized) return '';
     return dotenv.env[key] ?? '';
@@ -15,13 +17,28 @@ class AppConfig {
     return defaultVal;
   }
 
+  static String get apiBaseUrl {
+    const fromEnv = String.fromEnvironment('PIXELKA_API_BASE_URL');
+    final explicit = _val(fromEnv, 'PIXELKA_API_BASE_URL', '').trim();
+    if (explicit.isNotEmpty) {
+      return explicit.endsWith('/')
+          ? explicit.substring(0, explicit.length - 1)
+          : explicit;
+    }
+    const chatFromEnv = String.fromEnvironment('N8N_CHAT_URL');
+    final chat = _val(chatFromEnv, 'N8N_CHAT_URL', '').trim();
+    if (chat.endsWith('/api/v1/chat')) {
+      return chat.substring(0, chat.length - '/api/v1/chat'.length);
+    }
+    return defaultBaseUrl;
+  }
+
   static String _deriveFromChat(String suffix) {
     final base = chatUrl;
-    if (base == 'URL_NOT_FOUND') return 'URL_NOT_FOUND';
-    if (base.endsWith('/chat')) {
+    if (base != 'URL_NOT_FOUND' && base.endsWith('/chat')) {
       return '${base.substring(0, base.length - '/chat'.length)}$suffix';
     }
-    return 'URL_NOT_FOUND';
+    return '$apiBaseUrl/api/v1$suffix';
   }
 
   static String get apiToken {
@@ -29,9 +46,25 @@ class AppConfig {
     return _val(fromEnv, 'N8N_API_TOKEN', '');
   }
 
+  static String get deviceAuthUrl => '$apiBaseUrl/api/v1/auth/device';
+
+  static String get linkCodeUrl => '$apiBaseUrl/api/v1/auth/link_code';
+
+  static String get toolResultUrl => _deriveFromChat('/chat/tool_result');
+
+  static String get memoryBaseUrl => _deriveFromChat('/memory');
+
+  static String get listsUrl => _deriveFromChat('/lists');
+
+  static String get listsAllUrl => _deriveFromChat('/lists/all');
+
+  static String get expensesUrl => _deriveFromChat('/expenses');
+
+  static String get remindersUrl => _deriveFromChat('/reminders');
+
   static String get chatUrl {
     const fromEnv = String.fromEnvironment('N8N_CHAT_URL');
-    return _val(fromEnv, 'N8N_CHAT_URL');
+    return _val(fromEnv, 'N8N_CHAT_URL', '$apiBaseUrl/api/v1/chat');
   }
 
   static String get chatStreamUrl {
@@ -50,17 +83,19 @@ class AppConfig {
 
   static String get referralUrl {
     const fromEnv = String.fromEnvironment('N8N_REFERRAL_URL');
-    return _val(fromEnv, 'N8N_REFERRAL_URL');
+    return _val(fromEnv, 'N8N_REFERRAL_URL', _deriveFromChat('/referral'));
   }
 
   static String get applyReferralUrl {
     const fromEnv = String.fromEnvironment('N8N_APPLY_REFERRAL_URL');
-    return _val(fromEnv, 'N8N_APPLY_REFERRAL_URL');
+    return _val(
+        fromEnv, 'N8N_APPLY_REFERRAL_URL', _deriveFromChat('/referral/apply'));
   }
 
   static String get subscriptionUrl {
     const fromEnv = String.fromEnvironment('N8N_SUBSCRIPTION_URL');
-    return _val(fromEnv, 'N8N_SUBSCRIPTION_URL');
+    return _val(
+        fromEnv, 'N8N_SUBSCRIPTION_URL', _deriveFromChat('/subscription'));
   }
 
   static String get paymentUrl {
@@ -91,7 +126,8 @@ class AppConfig {
 
   static String get updateCounterUrl {
     const fromEnv = String.fromEnvironment('N8N_UPDATE_COUNTER_URL');
-    return _val(fromEnv, 'N8N_UPDATE_COUNTER_URL');
+    return _val(fromEnv, 'N8N_UPDATE_COUNTER_URL',
+        _deriveFromChat('/usage/increment'));
   }
 
   static String get resetLimitPaymentUrl {
@@ -101,17 +137,18 @@ class AppConfig {
 
   static String get tosUrl {
     const fromEnv = String.fromEnvironment('TOS_URL');
-    return _val(fromEnv, 'TOS_URL');
+    return _val(fromEnv, 'TOS_URL', 'https://prochain.duckdns.org/tara/terms.html');
   }
 
   static String get privacyUrl {
     const fromEnv = String.fromEnvironment('PRIVACY_URL');
-    return _val(fromEnv, 'PRIVACY_URL');
+    return _val(
+        fromEnv, 'PRIVACY_URL', 'https://prochain.duckdns.org/tara/privacy.html');
   }
 
   static String get adRewardUrl {
     const fromEnv = String.fromEnvironment('N8N_AD_REWARD_URL');
-    return _val(fromEnv, 'N8N_AD_REWARD_URL');
+    return _val(fromEnv, 'N8N_AD_REWARD_URL', _deriveFromChat('/ad_reward'));
   }
 
   static String get appMetricaKey {

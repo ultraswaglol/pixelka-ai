@@ -75,6 +75,8 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
         return Icons.timer_outlined;
       case 'create_calendar_event':
         return Icons.event_rounded;
+      case 'create_reminder':
+        return Icons.notifications_active_outlined;
       case 'open_maps':
         return Icons.map_outlined;
       case 'draft_email':
@@ -147,24 +149,22 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
     final isCommand = item.action == 'run_command';
     final commandText = (item.params['command'] ?? item.subtitle).toString();
 
-    final bgColor = isDark
-        ? theme.colorScheme.primary.withAlpha(24)
-        : theme.colorScheme.primary.withAlpha(14);
+    final bgColor = isDark ? const Color(0xFF0A0A0C) : const Color(0xFFF3F3F8);
     final borderColor = _status == 'executed'
-        ? Colors.green.withAlpha(140)
+        ? Colors.green.withAlpha(135)
         : _status == 'error'
             ? theme.colorScheme.error.withAlpha(140)
-            : theme.colorScheme.primary.withAlpha(110);
+            : theme.dividerColor.withAlpha(isDark ? 165 : 195);
 
-    final termBg = isDark ? const Color(0xFF101014) : const Color(0xFFECEFF4);
+    final termBg = isDark ? const Color(0xFF050507) : const Color(0xFFEAEAF1);
 
     return Container(
-      margin: const EdgeInsets.only(top: 10, bottom: 4),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: 12, bottom: 4),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor, width: 1.2),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: borderColor, width: 1.0),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,16 +173,16 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withAlpha(32),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
                 child: Icon(
                   _iconForAction(item.action),
                   size: 20,
-                  color: theme.colorScheme.primary,
+                  color: _status == 'executed'
+                      ? Colors.green
+                      : _status == 'error'
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurface.withAlpha(215),
                 ),
               ),
               const SizedBox(width: 10),
@@ -194,6 +194,8 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                       item.title,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        height: 1.25,
                         color: theme.colorScheme.onSurface,
                       ),
                     ),
@@ -203,6 +205,7 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                         item.subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12.5,
                         ),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
@@ -214,21 +217,21 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
             ],
           ),
           if (isCommand && commandText.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               decoration: BoxDecoration(
                 color: termBg,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: theme.dividerColor.withAlpha(100)),
+                border: Border.all(color: theme.dividerColor.withAlpha(110)),
               ),
               child: SelectionArea(
                 child: Text(
                   '\$ $commandText',
                   style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 13,
+                    fontSize: 12.5,
                     color: isDark
                         ? const Color(0xFFA7F3D0)
                         : const Color(0xFF065F46),
@@ -237,13 +240,13 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (_isRunning)
             Row(
               children: [
                 SizedBox(
-                  width: 16,
-                  height: 16,
+                  width: 15,
+                  height: 15,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: theme.colorScheme.primary,
@@ -261,22 +264,33 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
           else if (_status == 'pending')
             Row(
               children: [
-                FilledButton.icon(
+                FilledButton(
                   onPressed: _handleExecute,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: const Text('Выполнить'),
                   style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
+                    backgroundColor: theme.colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
                     ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 9,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text(
+                    'Выполнить',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: _handleCancel,
                   style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.onSurfaceVariant,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
+                    ),
                     visualDensity: VisualDensity.compact,
                   ),
                   child: const Text('Отмена'),

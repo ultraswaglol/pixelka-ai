@@ -3,6 +3,8 @@ import 'package:ai_chat/src/data/services/settings_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'shared/profile_shared_widgets.dart';
+
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key});
 
@@ -72,45 +74,16 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18.0),
-        gradient: LinearGradient(
-          colors: [
-            theme.colorScheme.primary.withAlpha(77),
-            theme.colorScheme.secondary.withAlpha(77),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(26),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return ProfileSectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardHeader(
+            icon: Icons.settings_outlined,
+            title: l10n.settings,
           ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(2.0),
-        child: Card(
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _CardHeader(
-                  icon: Icons.settings_outlined,
-                  title: l10n.settings,
-                ),
-                const SizedBox(height: 16),
+          const SizedBox(height: 16),
                 Consumer<SettingsService>(
                   builder: (context, settings, child) {
                     if (settings.isLoading) {
@@ -190,27 +163,6 @@ class SettingsCard extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CardHeader extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  const _CardHeader({required this.icon, required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Icon(icon, color: theme.colorScheme.primary, size: 28),
-        const SizedBox(width: 12),
-        Text(title, style: theme.textTheme.titleLarge),
-      ],
     );
   }
 }

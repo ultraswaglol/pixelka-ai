@@ -1,4 +1,5 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
+import 'package:ai_chat/src/data/services/organizer_service.dart';
 import 'package:ai_chat/src/models/chat_item.dart';
 import 'package:ai_chat/src/models/chat_message.dart';
 import 'package:ai_chat/src/providers/chat_message_service.dart';
@@ -14,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'chat/chat_logic_mixin.dart';
 import 'chat/chat_widgets.dart';
 import 'chat/list/chat_list_view.dart';
+import 'organizer_page.dart';
 import 'profile_page.dart';
 
 class ChatPage extends StatefulWidget {
@@ -43,6 +45,10 @@ class _ChatPageState extends State<ChatPage>
         final sessionService = context.read<ChatSessionService>();
         _updateList(sessionService, forceUpdate: true);
         sessionService.addListener(_onChatUpdate);
+        // Тихая фоновая синхронизация напоминаний для локальных уведомлений
+        OrganizerService().fetchReminders(syncLocal: true).catchError((_) {
+          return <ReminderItem>[];
+        });
       }
     });
   }
@@ -206,6 +212,12 @@ class _ChatPageState extends State<ChatPage>
               child: _currentItems.isEmpty
                   ? ResponsiveCenter(
                       child: EmptyChatScreen(
+                        onOpenOrganizer: (tab) => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => OrganizerPage(initialTab: tab),
+                          ),
+                        ),
                         onPromptTap: messageService.isTyping
                             ? null
                             : (prompt) {
@@ -246,25 +258,81 @@ class _ChatPageState extends State<ChatPage>
         ),
         if (_showScrollDownButton)
           Positioned(
-            bottom: 90,
-            right: 20,
-            child: FloatingActionButton.small(
-              onPressed: scrollToBottom,
-              child: const Icon(Icons.arrow_downward_rounded),
+            bottom: 86,
+            right: 16,
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              elevation: 2,
+              shadowColor: Colors.black.withAlpha(70),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: Theme.of(context).dividerColor.withAlpha(180),
+                ),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: scrollToBottom,
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    Icons.arrow_downward_rounded,
+                    size: 19,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
             ),
           ),
       ],
     );
 
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         leading: isDesktop ? const SizedBox() : null,
-        title: Text(sessionService.currentChat?.title ?? l10n.appTitle),
+        title: Text(
+          sessionService.currentChat?.title ?? l10n.appTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            height: 1,
+            color: theme.dividerColor.withAlpha(110),
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.person_outline_rounded),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (context) => const ProfilePage())),
+            icon: Icon(
+              Icons.checklist_rounded,
+              size: 23,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            tooltip: 'Мои дела',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const OrganizerPage()),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              icon: Icon(
+                Icons.account_circle_outlined,
+                size: 24,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              tooltip: l10n.profileTitle,
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (context) => const ProfilePage())),
+            ),
           ),
         ],
       ),
@@ -275,6 +343,13 @@ class _ChatPageState extends State<ChatPage>
               chatSessions: sessionService.chatSessions,
               selectedChatId: sessionService.selectedChatId,
               onNewChat: createNewChat,
+              onOpenOrganizer: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const OrganizerPage()),
+                );
+              },
               onChatSelected: selectChat,
               onChatDeleted: showDeleteConfirmationDialog,
               onChatLongPress: showChatActionsBottomSheet,
@@ -290,6 +365,11 @@ class _ChatPageState extends State<ChatPage>
                       chatSessions: sessionService.chatSessions,
                       selectedChatId: sessionService.selectedChatId,
                       onNewChat: createNewChat,
+                      onOpenOrganizer: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const OrganizerPage()),
+                      ),
                       onChatSelected: selectChat,
                       onChatDeleted: showDeleteConfirmationDialog,
                       onChatLongPress: showChatActionsBottomSheet,

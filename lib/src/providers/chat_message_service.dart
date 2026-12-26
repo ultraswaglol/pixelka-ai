@@ -409,13 +409,21 @@ class ChatMessageService extends ChangeNotifier {
     _setWaitingFirstToken(true);
     _setTyping(true);
 
-    final stream = _aiService.streamResponse(
-      hiddenPrompt,
-      userId,
-      chat.id,
-      think: _settingsService.thinkingModeEnabled,
-      autoExecute: _settingsService.autoExecuteActions,
-    );
+    final stream = (item.runId != null && item.awaitsResult)
+        ? _aiService.streamToolResult(
+            runId: item.runId!,
+            callId: item.callId ?? '',
+            result: {'ok': true, 'output': cleanOutput},
+            userId: userId,
+          )
+        : _aiService.streamResponse(
+            hiddenPrompt,
+            userId,
+            chat.id,
+            think: _settingsService.thinkingModeEnabled,
+            autoExecute: _settingsService.autoExecuteActions,
+            supportsToolResult: _settingsService.autoExecuteActions,
+          );
 
     await _runAiStream(
       chat: chat,
@@ -552,6 +560,7 @@ class ChatMessageService extends ChangeNotifier {
         chat.id,
         think: _settingsService.thinkingModeEnabled,
         autoExecute: _settingsService.autoExecuteActions,
+        supportsToolResult: _settingsService.autoExecuteActions,
       );
       originalPrompt = promptText;
     }
@@ -759,6 +768,7 @@ class ChatMessageService extends ChangeNotifier {
         final stepNewActionsIndices = <int>[];
         String? stepErrorMessage;
         bool stepHadContent = false;
+        AwaitingToolResultEvent? pendingToolRun;
 
         _cancelActiveStream = () async {
           wasCancelled = true;
@@ -827,6 +837,8 @@ class ChatMessageService extends ChangeNotifier {
                 clientActions.add(event.toItem());
                 stepNewActionsIndices.add(clientActions.length - 1);
                 forceImmediateUi = true;
+              case AwaitingToolResultEvent():
+                pendingToolRun = event;
               case FileGeneratedEvent():
                 generatedFiles.add(event);
             }
@@ -879,13 +891,16 @@ class ChatMessageService extends ChangeNotifier {
         }
 
         final autoFollowups = <({ClientActionItem item, String output})>[];
-        if (_settingsService.autoExecuteActions &&
-            stepNewActionsIndices.isNotEmpty &&
+        if (stepNewActionsIndices.isNotEmpty &&
             currentDepth < _maxAutoFollowupDepth) {
           for (final actionIdx in stepNewActionsIndices) {
             if (wasCancelled) break;
             final item = clientActions[actionIdx];
             if (item.status != 'pending') continue;
+            final isAutoReminder = item.action == 'create_reminder';
+            if (!isAutoReminder && !_settingsService.autoExecuteActions) {
+              continue;
+            }
             if (_requiresManualApproval(item)) continue;
 
             _setTranscriptionStatus('Выполняю: ${item.title}...');
@@ -923,15 +938,31 @@ class ChatMessageService extends ChangeNotifier {
             updateStreamingBubble(isDone: false);
             _setWaitingFirstToken(true);
             currentDepth++;
-            backendTurns++;
-            final continuationPrompt = _buildContinuationPrompt(autoFollowups);
-            currentStream = _aiService.streamResponse(
-              continuationPrompt,
-              userId,
-              chat.id,
-              think: _settingsService.thinkingModeEnabled,
-              autoExecute: _settingsService.autoExecuteActions,
-            );
+            if (pendingToolRun != null) {
+              final first = autoFollowups.first;
+              currentStream = _aiService.streamToolResult(
+                runId: pendingToolRun!.runId,
+                callId: pendingToolRun!.callId,
+                result: {
+                  'ok': first.item.status == 'executed',
+                  'message': first.item.resultMessage ?? '',
+                  'output': first.output,
+                },
+                userId: userId,
+              );
+            } else {
+              backendTurns++;
+              final continuationPrompt =
+                  _buildContinuationPrompt(autoFollowups);
+              currentStream = _aiService.streamResponse(
+                continuationPrompt,
+                userId,
+                chat.id,
+                think: _settingsService.thinkingModeEnabled,
+                autoExecute: _settingsService.autoExecuteActions,
+                supportsToolResult: _settingsService.autoExecuteActions,
+              );
+            }
             continue;
           }
         }
@@ -1047,6 +1078,7 @@ class ChatMessageService extends ChangeNotifier {
       chat.id,
       think: _settingsService.thinkingModeEnabled,
       autoExecute: _settingsService.autoExecuteActions,
+      supportsToolResult: _settingsService.autoExecuteActions,
     );
 
     await _runAiStream(
@@ -1306,6 +1338,7 @@ class ChatMessageService extends ChangeNotifier {
       chat.id,
       think: _settingsService.thinkingModeEnabled,
       autoExecute: _settingsService.autoExecuteActions,
+      supportsToolResult: _settingsService.autoExecuteActions,
     );
 
     await _runAiStream(

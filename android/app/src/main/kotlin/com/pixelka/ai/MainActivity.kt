@@ -42,10 +42,12 @@ class MainActivity : FlutterFragmentActivity() {
                 val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
                 try {
                     val response = when (call.method) {
+                        "get_timezone" -> mapOf("ok" to true, "timezone" to java.util.TimeZone.getDefault().id)
                         "get_device_status" -> handleGetDeviceStatus()
                         "set_alarm" -> handleSetAlarm(args)
                         "set_timer" -> handleSetTimer(args)
                         "create_calendar_event" -> handleCreateCalendarEvent(args)
+                        "create_reminder" -> handleCreateReminder(args)
                         "open_maps" -> handleOpenMaps(args)
                         "draft_email" -> handleDraftEmail(args)
                         "draft_sms" -> handleDraftSms(args)
@@ -158,6 +160,27 @@ class MainActivity : FlutterFragmentActivity() {
         }
         startActivity(intent)
         return mapOf("ok" to true, "message" to "Открыта форма календаря")
+    }
+
+    private fun handleCreateReminder(args: Map<*, *>): Map<String, Any> {
+        val text = (args["text"] as? String)?.trim().orEmpty().ifEmpty { "Напоминание" }
+        val whenIso = (args["when_iso"] as? String)?.trim().orEmpty()
+        val recurrence = (args["recurrence"] as? String)?.trim().orEmpty()
+
+        val startMillis = parseIsoToMillis(whenIso)
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.Events.TITLE, text)
+            if (recurrence.isNotEmpty()) {
+                putExtra(CalendarContract.Events.DESCRIPTION, "Повтор: $recurrence")
+            }
+            if (startMillis != null) {
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, startMillis + 1_800_000L)
+            }
+        }
+        startActivity(intent)
+        return mapOf("ok" to true, "message" to "Открыто сохранение напоминания в календаре")
     }
 
     private fun handleOpenMaps(args: Map<*, *>): Map<String, Any> {

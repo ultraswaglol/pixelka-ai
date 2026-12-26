@@ -1,8 +1,12 @@
 import io
 import os
+import zipfile
 from pathlib import Path
 
 MAX_FILE_CHARS = int(os.getenv("MAX_FILE_CHARS", "30000"))
+MAX_ZIP_UNCOMPRESSED_BYTES = int(os.getenv("MAX_ZIP_UNCOMPRESSED_BYTES", str(50 * 1024 * 1024)))
+MAX_ZIP_ENTRIES = int(os.getenv("MAX_ZIP_ENTRIES", "2000"))
+MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "150"))
 
 TEXT_EXTENSIONS = {
     ".txt", ".md", ".csv", ".json", ".xml", ".yaml", ".yml",
@@ -29,13 +33,29 @@ def extract_text_from_file(filename: str, data: bytes) -> tuple[str, bool]:
 
         reader = PdfReader(io.BytesIO(data))
         pages_text: list[str] = []
-        for idx, page in enumerate(reader.pages, start=1):
+        total_chars = 0
+        for idx, page in enumerate(reader.pages[:MAX_PDF_PAGES], start=1):
             text = (page.extract_text() or "").strip()
             if text:
                 pages_text.append(f"--- Страница {idx} ---\n{text}")
+                total_chars += len(text)
+                if total_chars > MAX_FILE_CHARS * 2:
+                    break
         extracted = "\n\n".join(pages_text)
 
     elif ext == ".docx":
+        # Guard against ZIP-bomb decompression attacks before handing to python-docx
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                infos = zf.infolist()
+                if len(infos) > MAX_ZIP_ENTRIES:
+                    raise ValueError("Слишком сложная структура DOCX-файла.")
+                total_uncompressed = sum(i.file_size for i in infos)
+                if total_uncompressed > MAX_ZIP_UNCOMPRESSED_BYTES:
+                    raise ValueError("Распакованный DOCX превышает допустимый размер.")
+        except zipfile.BadZipFile:
+            raise ValueError("Файл DOCX повреждён или имеет неверный формат.")
+
         from docx import Document
 
         doc = Document(io.BytesIO(data))

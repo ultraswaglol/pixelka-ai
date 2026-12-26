@@ -94,13 +94,11 @@ class SubscriptionService extends ChangeNotifier {
   int get localRequestsRemaining => _localRequestsRemaining;
 
   late final String _subscriptionUrl;
-  late final String _apiToken;
   late final String _updateCounterUrl;
   late final String _adRewardUrl;
 
   SubscriptionService(this._authService) {
     _subscriptionUrl = AppConfig.subscriptionUrl;
-    _apiToken = AppConfig.apiToken;
     _updateCounterUrl = AppConfig.updateCounterUrl;
     _adRewardUrl = AppConfig.adRewardUrl;
 
@@ -132,10 +130,11 @@ class SubscriptionService extends ChangeNotifier {
   }
 
   Map<String, String> get _headers {
+    final authHeader = AuthService.authorizationHeader;
     return {
       'Content-Type': 'application/json',
-      if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
-      'User-Agent': 'PixelkaApp/1.0 (Android; Mobile)',
+      'Authorization': ?authHeader,
+      'User-Agent': 'PixelkaApp/2.0 (Android; Mobile)',
       'Accept': 'application/json',
     };
   }
@@ -169,6 +168,7 @@ class SubscriptionService extends ChangeNotifier {
     const Duration retryDelay = Duration(seconds: 2);
 
     try {
+      await AuthService.ensureAuthorizationHeader();
       for (int i = 0; i < maxRetries; i++) {
         try {
           final response = await http

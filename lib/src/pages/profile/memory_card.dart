@@ -41,19 +41,16 @@ class _MemoryCardState extends State<MemoryCard> {
   String? _error;
 
   String? _resolveMemoryBaseUrl() {
-    final base = AppConfig.chatUrl;
+    final base = AppConfig.memoryBaseUrl;
     if (base == 'URL_NOT_FOUND') return null;
-    if (base.endsWith('/chat')) {
-      return '${base.substring(0, base.length - '/chat'.length)}/memory';
-    }
-    return Uri.parse(base).resolve('/api/v1/memory').toString();
+    return base;
   }
 
   Map<String, String> _headers({bool jsonBody = false}) {
-    final token = AppConfig.apiToken;
+    final authHeader = AuthService.authorizationHeader;
     return {
       if (jsonBody) 'Content-Type': 'application/json',
-      if (token.isNotEmpty) 'Authorization': token,
+      'Authorization': ?authHeader,
     };
   }
 
@@ -86,6 +83,7 @@ class _MemoryCardState extends State<MemoryCard> {
     }
 
     try {
+      await AuthService.ensureAuthorizationHeader();
       final resp = await http
           .get(Uri.parse('$baseUrl/$userId'), headers: _headers())
           .timeout(const Duration(seconds: 15));
@@ -346,38 +344,10 @@ class _MemoryCardState extends State<MemoryCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18.0),
-        gradient: LinearGradient(
-          colors: [
-            theme.colorScheme.primary.withAlpha(77),
-            theme.colorScheme.secondary.withAlpha(77),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(26),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(2.0),
-        child: Card(
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+    return ProfileSectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
                 Row(
                   children: [
                     const Expanded(
@@ -500,9 +470,6 @@ class _MemoryCardState extends State<MemoryCard> {
                   ),
               ],
             ),
-          ),
-        ),
-      ),
     );
   }
 }

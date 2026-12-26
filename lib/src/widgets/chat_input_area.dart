@@ -1,4 +1,5 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
+import 'package:ai_chat/src/data/services/settings_service.dart';
 import 'package:ai_chat/src/services/audio_recording_service.dart';
 import 'package:ai_chat/src/utils/blob/blob_helper.dart';
 import 'package:ai_chat/src/utils/clipboard_image/clipboard_image.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'chat_input/action_buttons.dart';
 import 'chat_input/recording_indicator.dart';
 
@@ -79,6 +81,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   Uint8List? _pickedFileBytes;
   int? _pickedFileSize;
   bool _isCancellingAudio = false;
+  bool _isHoldRecording = false;
 
   bool get _isDesktopOrWeb =>
       kIsWeb ||
@@ -141,7 +144,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       return;
     }
 
-    if (_isDesktopOrWeb && _audioService.currentState.isRecording) {
+    if (_audioService.currentState.isRecording) {
       _stopTapRecording();
       return;
     }
@@ -195,28 +198,52 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   }
 
   Future<void> _startTapRecording() async {
+    if (_audioService.currentState.isRecording) {
+      await _stopTapRecording();
+      return;
+    }
     final hasPermission = await _audioService.requestPermission();
 
     if (!mounted) return;
 
     if (hasPermission) {
-      _audioService.startRecording();
+      setState(() {
+        _isHoldRecording = false;
+        _isCancellingAudio = false;
+      });
+      await _audioService.startRecording();
     } else {
       _showSnackbar(AppLocalizations.of(context)!.errorMicPermission);
     }
   }
 
   Future<void> _stopTapRecording() async {
+    final recordedDuration = _audioService.currentState.duration;
     final path = await _audioService.stopRecording();
     if (!mounted) return;
+    setState(() {
+      _isHoldRecording = false;
+      _isCancellingAudio = false;
+    });
     if (path != null) {
       final l10n = AppLocalizations.of(context)!;
-      widget.onSendVoice(path, l10n);
+      if (recordedDuration > const Duration(milliseconds: 400)) {
+        widget.onSendVoice(path, l10n);
+      } else {
+        await deleteLocalFile(path);
+        _showSnackbar(l10n.recordingTooShort);
+      }
     }
   }
 
   Future<void> _cancelTapRecording() async {
     await _audioService.cancelRecording();
+    if (mounted) {
+      setState(() {
+        _isHoldRecording = false;
+        _isCancellingAudio = false;
+      });
+    }
   }
 
   Future<void> _handlePickImage() async {
@@ -349,7 +376,17 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   }
 
   Future<void> _onLongPressEnd() async {
-    if (_isCancellingAudio) {
+    final wasHold = _isHoldRecording;
+    final wasCancelling = _isCancellingAudio;
+    if (mounted) {
+      setState(() {
+        _isHoldRecording = false;
+        _isCancellingAudio = false;
+      });
+    }
+    if (!wasHold || !_audioService.currentState.isRecording) return;
+
+    if (wasCancelling) {
       await _audioService.cancelRecording();
     } else {
       final recordedDuration = _audioService.currentState.duration;
@@ -367,7 +404,6 @@ class _ChatInputAreaState extends State<ChatInputArea> {
         }
       }
     }
-    if (mounted) setState(() => _isCancellingAudio = false);
   }
 
   void _showSnackbar(String message) {
@@ -402,24 +438,134 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       onLongPressStart: _isDesktopOrWeb
           ? null
           : (_) async {
+              if (_audioService.currentState.isRecording) return;
+              setState(() {
+                _isHoldRecording = true;
+                _isCancellingAudio = false;
+              });
               final granted = await _audioService.requestPermission();
               if (!mounted) return;
-              if (granted) {
-                _audioService.startRecording();
-              } else {
+              if (!granted) {
+                setState(() => _isHoldRecording = false);
                 _showSnackbar(l10n.errorMicPermission);
+                return;
               }
+              // If permission dialog interrupted the long press, don't start an orphaned recording.
+              if (!_isHoldRecording) return;
+              await _audioService.startRecording();
             },
       onLongPressEnd: _isDesktopOrWeb ? null : (_) => _onLongPressEnd(),
+      onLongPressCancel: _isDesktopOrWeb
+          ? null
+          : () {
+              if (mounted) {
+                setState(() {
+                  _isHoldRecording = false;
+                  _isCancellingAudio = false;
+                });
+              }
+            },
       onLongPressMoveUpdate: _isDesktopOrWeb
           ? null
           : (details) {
+              if (!_isHoldRecording) return;
               final shouldCancel = details.localOffsetFromOrigin.dx < -60;
               if (shouldCancel != _isCancellingAudio) {
                 setState(() => _isCancellingAudio = shouldCancel);
               }
             },
-      onTap: _isDesktopOrWeb ? _startTapRecording : null,
+      onTap: _startTapRecording,
+    );
+  }
+
+  Future<void> _toggleAutoExecute(SettingsService settings) async {
+    if (settings.autoExecuteActions) {
+      await settings.setAutoExecuteActions(false);
+      return;
+    }
+    if (settings.hasSeenAutoExecuteWarning) {
+      await settings.setAutoExecuteActions(true);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        final theme = Theme.of(dialogCtx);
+        return AlertDialog(
+          icon: Icon(
+            Icons.warning_amber_rounded,
+            color: Colors.amber.shade700,
+            size: 34,
+          ),
+          title: const Text('Режим автовыполнения'),
+          content: const Text(
+            'Пикселька будет запускать действия на устройстве сразу, без кнопки подтверждения.\n\n'
+            'Потенциально опасные команды всё равно потребуют ручного подтверждения. '
+            'Отключить режим можно в любой момент одним нажатием на «Авто».',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Включить'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true) {
+      await settings.markAutoExecuteWarningSeen();
+      await settings.setAutoExecuteActions(true);
+    }
+  }
+
+  Widget _buildModeChip({
+    required ThemeData theme,
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    final bgColor = isActive
+        ? (isDark
+            ? const Color(0xFF1F1836)
+            : theme.colorScheme.primary.withAlpha(22))
+        : Colors.transparent;
+    final borderColor = isActive
+        ? theme.colorScheme.primary.withAlpha(isDark ? 190 : 170)
+        : theme.dividerColor.withAlpha(isDark ? 170 : 190);
+    final textColor = isActive
+        ? (isDark ? const Color(0xFFD9C6FF) : theme.colorScheme.primary)
+        : theme.colorScheme.onSurfaceVariant;
+
+    return Material(
+      color: bgColor,
+      shape: StadiumBorder(
+        side: BorderSide(color: borderColor, width: 1.0),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+              color: textColor,
+              height: 1.1,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -427,13 +573,17 @@ class _ChatInputAreaState extends State<ChatInputArea> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final settings = context.watch<SettingsService>();
     final audioState = _audioService.currentState;
     final hasText = _textController.text.trim().isNotEmpty;
     final hasImage = _pickedImageFile != null;
     final hasFile = _pickedFile != null;
-    final isTapRecording = _isDesktopOrWeb && audioState.isRecording;
+    final isTapRecording = audioState.isRecording && !_isHoldRecording;
 
     final bool enterSendsMessage = _isDesktopOrWeb && !widget.isBotTyping;
+
+    final isDark = theme.brightness == Brightness.dark;
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
 
     Widget textField = TextField(
       controller: _textController,
@@ -443,9 +593,13 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       keyboardType: TextInputType.multiline,
       textInputAction: _isDesktopOrWeb ? null : TextInputAction.newline,
       decoration: InputDecoration(
-        hintText: l10n.askMeAnything,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        hintText: isEnglish ? 'Write a message...' : 'Написать...',
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       ),
     );
 
@@ -465,49 +619,86 @@ class _ChatInputAreaState extends State<ChatInputArea> {
 
     return Material(
       color: theme.scaffoldBackgroundColor,
-      elevation: 1,
       child: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.all(8.0),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (hasImage && _pickedImageBytes != null) _buildImagePreview(),
               if (hasFile) _buildFilePreview(theme),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (isTapRecording)
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline,
-                          color: Colors.red, size: 28),
-                      onPressed: _cancelTapRecording,
-                      tooltip: l10n.cancel,
-                    )
-                  else if (!audioState.isRecording)
-                    AttachmentButton(
-                      isDisabled: widget.isBotTyping,
-                      onPickImage: _handlePickImage,
-                      onPickFile: _handlePickFile,
+              Container(
+                padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF111114)
+                      : theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: audioState.isRecording
+                        ? theme.colorScheme.error.withAlpha(160)
+                        : theme.dividerColor.withAlpha(isDark ? 185 : 200),
+                    width: 1.0,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (isTapRecording)
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline,
+                            color: Colors.red, size: 22),
+                        onPressed: _cancelTapRecording,
+                        tooltip: l10n.cancel,
+                        visualDensity: VisualDensity.compact,
+                      )
+                    else if (!audioState.isRecording)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 1),
+                        child: AttachmentButton(
+                          isDisabled: widget.isBotTyping,
+                          onPickImage: _handlePickImage,
+                          onPickFile: _handlePickFile,
+                        ),
+                      ),
+                    Expanded(
+                      child: audioState.isRecording
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              child: RecordingIndicator(
+                                isCancelling: _isCancellingAudio,
+                                recordDuration: audioState.duration,
+                                showSwipeText: _isHoldRecording,
+                              ),
+                            )
+                          : textField,
                     ),
-                  Expanded(
-                    child: audioState.isRecording
-                        ? RecordingIndicator(
-                            isCancelling: _isCancellingAudio,
-                            recordDuration: audioState.duration,
-                            showSwipeText: !_isDesktopOrWeb,
-                          )
-                        : textField,
-                  ),
-                  const SizedBox(width: 8.0),
-                  _buildTrailingActionButton(
-                    l10n,
-                    audioState,
-                    hasText,
-                    hasImage || hasFile,
-                    isTapRecording,
-                  ),
-                ],
+                    if (!audioState.isRecording) ...[
+                      const SizedBox(width: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: _buildModeChip(
+                          theme: theme,
+                          label: isEnglish ? 'Auto' : 'Авто',
+                          isActive: settings.autoExecuteActions,
+                          onTap: () => _toggleAutoExecute(settings),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 8),
+                    _buildTrailingActionButton(
+                      l10n,
+                      audioState,
+                      hasText,
+                      hasImage || hasFile,
+                      isTapRecording,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

@@ -196,45 +196,87 @@ class MessageBubble extends StatelessWidget {
 
   Widget _buildMessengerBubble(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isUserMessage = message.isUserMessage;
-
-    final cardColor = theme.colorScheme.surface;
-    final borderColor = isUserMessage
-        ? theme.colorScheme.primary
-        : theme.dividerColor.withAlpha(128);
     final textColor = theme.colorScheme.onSurface;
 
-    const bubbleRadius = Radius.circular(20.0);
-    final borderRadius = BorderRadius.only(
-      topLeft: bubbleRadius,
-      topRight: bubbleRadius,
-      bottomLeft: isUserMessage ? bubbleRadius : const Radius.circular(4),
-      bottomRight: isUserMessage ? const Radius.circular(4) : bubbleRadius,
-    );
-
     final screenWidth = MediaQuery.of(context).size.width;
-    final maxBubbleWidth = screenWidth * (isUserMessage ? 0.72 : 0.82);
+    final maxBubbleWidth = screenWidth * (isUserMessage ? 0.80 : 0.86);
     final cappedMaxWidth = maxBubbleWidth > 680 ? 680.0 : maxBubbleWidth;
 
-    final bubbleContainer = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    if (isUserMessage) {
+      final cardColor = isDark
+          ? const Color(0xFF161324)
+          : Color.alphaBlend(
+              theme.colorScheme.primary.withAlpha(18),
+              theme.colorScheme.surface,
+            );
+      final borderColor =
+          theme.colorScheme.primary.withAlpha(isDark ? 210 : 170);
+
+      final userTile = Container(
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(14.0),
+          border: Border.all(color: borderColor, width: 1.5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _buildMessageContent(context, textColor),
+              _buildBottomWidget(context, textColor, isMessenger: true),
+            ],
+          ),
+        ),
+      );
+
+      return Align(
+        alignment: Alignment.centerRight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: cappedMaxWidth),
+          child: IntrinsicWidth(child: userTile),
+        ),
+      );
+    }
+
+    // Плитка ответа Пиксельки — Swiss Precision Tile (Вариант 1)
+    final botCardColor =
+        isDark ? const Color(0xFF111114) : theme.colorScheme.surface;
+    final botBorderColor = theme.dividerColor.withAlpha(isDark ? 175 : 200);
+    final genDuration = extractGenerationDuration(message.text);
+    final headerMeta = genDuration != null
+        ? 'PIXELKA  ·  ${formatGenerationDuration(genDuration).toUpperCase()}'
+        : 'PIXELKA';
+
+    final botTile = Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
       decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: borderRadius,
-        border: Border.all(color: borderColor, width: 1.5),
+        color: botCardColor,
+        borderRadius: BorderRadius.circular(14.0),
+        border: Border.all(color: botBorderColor, width: 1.0),
       ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          12,
-          isUserMessage ? 8 : 10,
-          12,
-          6,
-        ),
+        padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment:
-              isUserMessage ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              headerMeta,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.0,
+                color: theme.colorScheme.onSurfaceVariant.withAlpha(185),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 8),
             _buildMessageContent(context, textColor),
             _buildBottomWidget(context, textColor, isMessenger: true),
           ],
@@ -243,43 +285,68 @@ class MessageBubble extends StatelessWidget {
     );
 
     return Align(
-      alignment: isUserMessage ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: cappedMaxWidth),
-        child: isUserMessage
-            ? IntrinsicWidth(child: bubbleContainer)
-            : bubbleContainer,
+        child: botTile,
       ),
     );
   }
 
   Widget _buildFullWidthBubble(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isUserMessage = message.isUserMessage;
 
-    final cardColor = theme.colorScheme.surface;
+    final cardColor = isUserMessage
+        ? (isDark
+            ? const Color(0xFF161324)
+            : Color.alphaBlend(
+                theme.colorScheme.primary.withAlpha(18),
+                theme.colorScheme.surface,
+              ))
+        : (isDark ? const Color(0xFF111114) : theme.colorScheme.surface);
     final borderColor = isUserMessage
-        ? theme.colorScheme.primary
-        : theme.dividerColor.withAlpha(128);
+        ? theme.colorScheme.primary.withAlpha(isDark ? 210 : 170)
+        : theme.dividerColor.withAlpha(isDark ? 175 : 200);
     final textColor = theme.colorScheme.onSurface;
+    final genDuration =
+        !isUserMessage ? extractGenerationDuration(message.text) : null;
+    final headerMeta = genDuration != null
+        ? 'PIXELKA  ·  ${formatGenerationDuration(genDuration).toUpperCase()}'
+        : 'PIXELKA';
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(12.0),
-        border: Border.all(color: borderColor, width: 1.5),
+        borderRadius: BorderRadius.circular(14.0),
+        border: Border.all(
+          color: borderColor,
+          width: isUserMessage ? 1.5 : 1.0,
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!isUserMessage) ...[
+              Text(
+                headerMeta,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.0,
+                  color: theme.colorScheme.onSurfaceVariant.withAlpha(185),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             _buildMessageContent(context, textColor),
-            Align(
-              alignment: Alignment.centerRight,
-              child: _buildBottomWidget(context, textColor, isMessenger: false),
-            ),
+            _buildBottomWidget(context, textColor, isMessenger: false),
           ],
         ),
       ),
@@ -319,17 +386,13 @@ class MessageBubble extends StatelessWidget {
 
   Widget _buildBottomWidget(BuildContext context, Color color,
       {bool isMessenger = false}) {
-    final metaColor = color.withAlpha(178);
+    final metaColor = color.withAlpha(155);
     final timeStr = DateFormat('HH:mm').format(message.timestamp);
-    final genDuration =
-        !message.isUserMessage ? extractGenerationDuration(message.text) : null;
-    final metaText = genDuration != null
-        ? '$timeStr · ${formatGenerationDuration(genDuration)}'
-        : timeStr;
 
     final timeWidget = Text(
-      metaText,
+      timeStr,
       style: TextStyle(
+        fontFamily: 'monospace',
         color: metaColor,
         fontSize: 11,
         fontFeatures: const [FontFeature.tabularFigures()],
@@ -337,7 +400,7 @@ class MessageBubble extends StatelessWidget {
     );
 
     final padding = EdgeInsets.only(
-      top: isMessenger ? 4.0 : 6.0,
+      top: isMessenger ? 6.0 : 8.0,
     );
 
     final isTyping = context.select((ChatMessageService s) => s.isTyping);
@@ -377,17 +440,21 @@ class MessageBubble extends StatelessWidget {
     final showRegenerate = message.type == MessageType.text;
 
     return Padding(
-      padding: padding,
+      padding: EdgeInsets.only(top: isMessenger ? 10.0 : 8.0),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showCopy) _buildCopyButton(context, metaColor),
+              if (showSaveImage) _buildSaveImageButton(context, metaColor),
+              if (showRegenerate)
+                _buildRegenerateButton(context, metaColor, isTyping),
+              moreButton,
+            ],
+          ),
           timeWidget,
-          const SizedBox(width: 6),
-          if (showCopy) _buildCopyButton(context, metaColor),
-          if (showSaveImage) _buildSaveImageButton(context, metaColor),
-          if (showRegenerate)
-            _buildRegenerateButton(context, metaColor, isTyping),
-          moreButton,
         ],
       ),
     );

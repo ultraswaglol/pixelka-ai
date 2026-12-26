@@ -428,7 +428,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get communitySubtitle =>
-      'Subscribe for news and contact support if you have questions.';
+      'Subscribe to our Telegram channel for news and updates.';
 
   @override
   String get channelLink => 'Our Channel';
