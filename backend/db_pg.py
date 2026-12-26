@@ -55,6 +55,78 @@ class UnifiedPostgresDB:
             conn.commit()
         return dict(row)
 
+    def ensure_telegram_account(self, telegram_chat_id: int) -> dict[str, Any]:
+        """Creates or fetches a unified pixelka_accounts row for a Telegram user, syncing legacy subscription/facts if present."""
+        ref_code = f"PIX{secrets.token_hex(4).upper()}"
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                # Check legacy pixelka_subscriptions for subscription level / referral code
+                cur.execute(
+                    """
+                    SELECT subscription_level, start_date, end_date, requests_used,
+                           requests_month_start, generated_image, referral_code,
+                           referred_by, referral_balance, response_mode
+                    FROM pixelka_subscriptions
+                    WHERE chat_id = %s
+                    """,
+                    (telegram_chat_id,),
+                )
+                sub = cur.fetchone()
+                sub_level = (sub["subscription_level"] if sub and sub.get("subscription_level") else "Free")
+                sub_ref = (sub["referral_code"] if sub and sub.get("referral_code") else None) or ref_code
+                # Avoid referral_code unique collision with another account
+                cur.execute(
+                    "SELECT 1 FROM pixelka_accounts WHERE referral_code = %s AND (telegram_chat_id IS NULL OR telegram_chat_id <> %s)",
+                    (sub_ref, telegram_chat_id),
+                )
+                if cur.fetchone():
+                    sub_ref = ref_code
+
+                cur.execute(
+                    """
+                    INSERT INTO pixelka_accounts (
+                        telegram_chat_id, subscription_level, start_date, end_date,
+                        requests_used, requests_month_start, generated_image,
+                        referral_code, referred_by, referral_balance, response_mode
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (telegram_chat_id) DO UPDATE SET
+                        subscription_level = CASE
+                            WHEN EXCLUDED.subscription_level = 'Basic' THEN 'Basic'
+                            ELSE pixelka_accounts.subscription_level
+                        END,
+                        end_date = COALESCE(EXCLUDED.end_date, pixelka_accounts.end_date),
+                        updated_at = (NOW() AT TIME ZONE 'utc')
+                    RETURNING id::text AS account_id, telegram_chat_id, device_id,
+                              subscription_level, requests_used, generated_image,
+                              end_date, requests_month_start, referral_code, referral_balance
+                    """,
+                    (
+                        telegram_chat_id,
+                        sub_level,
+                        sub.get("start_date") if sub else None,
+                        sub.get("end_date") if sub else None,
+                        int(sub.get("requests_used") or 0) if sub else 0,
+                        sub.get("requests_month_start") if sub else None,
+                        int(sub.get("generated_image") or 0) if sub else 0,
+                        sub_ref,
+                        sub.get("referred_by") if sub else None,
+                        int(sub.get("referral_balance") or 0) if sub else 0,
+                        (sub.get("response_mode") or "auto") if sub else "auto",
+                    ),
+                )
+                row = cur.fetchone()
+                acc_id = row["account_id"]
+
+                # Backfill any legacy Telegram rows (messages/facts/reminders) missing account_id
+                for tbl in ("pixelka_messages", "pixelka_user_facts", "pixelka_reminders"):
+                    cur.execute(
+                        f"UPDATE {tbl} SET account_id = %s::uuid WHERE chat_id = %s AND account_id IS NULL",
+                        (acc_id, telegram_chat_id),
+                    )
+            conn.commit()
+        return dict(row)
+
     def get_account(self, account_id: str) -> Optional[dict[str, Any]]:
         with self._connect() as conn:
             with conn.cursor() as cur:

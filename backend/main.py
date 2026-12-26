@@ -214,6 +214,10 @@ class LinkTelegramRequest(BaseModel):
     telegram_chat_id: int
 
 
+class TelegramAuthRequest(BaseModel):
+    telegram_chat_id: int
+
+
 class ChatRequest(BaseModel):
     text: str = Field(..., max_length=12000)
     userId: Optional[str] = None
@@ -354,6 +358,22 @@ async def create_telegram_link_code(
     }
 
 
+@app.post("/api/v1/auth/telegram", dependencies=[Depends(verify_internal_bot_token)])
+async def auth_telegram_account(req: TelegramAuthRequest) -> dict[str, Any]:
+    acc = db.ensure_telegram_account(req.telegram_chat_id)
+    token = create_jwt(
+        {"sub": acc["account_id"], "telegram_chat_id": req.telegram_chat_id, "purpose": "auth"}
+    )
+    return {
+        "token": token,
+        "account_id": acc["account_id"],
+        "device_linked": acc.get("device_id") is not None,
+        "subscription_level": acc.get("subscription_level", "Free"),
+        "referral_code": acc.get("referral_code"),
+        "expires_in": JWT_TTL_SECONDS,
+    }
+
+
 @app.post("/api/v1/auth/link_telegram", dependencies=[Depends(verify_internal_bot_token)])
 async def link_telegram_account(req: LinkTelegramRequest) -> dict[str, Any]:
     res = db.link_telegram_by_code(req.code, req.telegram_chat_id)
@@ -412,6 +432,7 @@ async def chat_sync(
     )
     parts: list[str] = []
     client_actions: list[dict[str, Any]] = []
+    files: list[dict[str, Any]] = []
     meta: dict[str, Any] = {}
     async for raw_sse in run_agent_stream(
         messages=messages,
@@ -444,6 +465,8 @@ async def chat_sync(
             parts.append(str(ev.get("delta", "")))
         elif ev.get("type") == "client_action":
             client_actions.append(ev)
+        elif ev.get("type") == "file":
+            files.append({"fileName": ev.get("fileName", "file.txt"), "fileUrl": ev.get("fileUrl", "")})
         elif ev.get("type") == "meta":
             meta = ev
         elif ev.get("type") == "error":
@@ -452,6 +475,7 @@ async def chat_sync(
     return {
         "output": "".join(parts).strip() or "Готово.",
         "client_actions": client_actions,
+        "files": files,
         "meta": meta,
     }
 
