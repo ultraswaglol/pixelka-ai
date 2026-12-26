@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @JS('pixelkaAds')
 external JSPixelkaAds get pixelkaAds;

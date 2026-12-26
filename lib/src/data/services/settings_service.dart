@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum ResponseMode { text, voice }
 
@@ -12,18 +12,27 @@ class SettingsService extends ChangeNotifier {
   static const _keyThemeMode = 'theme_mode';
   static const _keyLocale = 'locale';
   static const _keyChatLayoutStyle = 'chat_layout_style';
+  static const _keyThinkingMode = 'thinking_mode_enabled';
+  static const _keyAutoExecuteActions = 'auto_execute_actions_enabled';
+  static const _keyAutoExecuteWarningSeen = 'auto_execute_warning_seen';
 
   ResponseMode _responseMode = ResponseMode.text;
   ThemeMode _themeMode = ThemeMode.system;
   Locale? _locale;
   bool _isLoading = true;
   ChatLayoutStyle _chatLayoutStyle = ChatLayoutStyle.messenger;
+  bool _thinkingModeEnabled = false;
+  bool _autoExecuteActions = false;
+  bool _hasSeenAutoExecuteWarning = false;
 
   ResponseMode get responseMode => _responseMode;
   ThemeMode get themeMode => _themeMode;
   Locale? get locale => _locale;
   bool get isLoading => _isLoading;
   ChatLayoutStyle get chatLayoutStyle => _chatLayoutStyle;
+  bool get thinkingModeEnabled => _thinkingModeEnabled;
+  bool get autoExecuteActions => _autoExecuteActions;
+  bool get hasSeenAutoExecuteWarning => _hasSeenAutoExecuteWarning;
 
   SettingsService() {
     _loadSettings();
@@ -64,12 +73,25 @@ class SettingsService extends ChangeNotifier {
       } else {
         _chatLayoutStyle = ChatLayoutStyle.messenger;
       }
+
+      final thinkingString = await _storage.read(key: _keyThinkingMode);
+      _thinkingModeEnabled = thinkingString == 'true';
+
+      final autoExecString = await _storage.read(key: _keyAutoExecuteActions);
+      _autoExecuteActions = autoExecString == 'true';
+
+      final warningSeenString =
+          await _storage.read(key: _keyAutoExecuteWarningSeen);
+      _hasSeenAutoExecuteWarning = warningSeenString == 'true';
     } catch (e) {
-      debugPrint("Error loading settings: $e");
+      debugPrint('Error loading settings: $e');
       _responseMode = ResponseMode.text;
       _themeMode = ThemeMode.system;
       _locale = null;
       _chatLayoutStyle = ChatLayoutStyle.messenger;
+      _thinkingModeEnabled = false;
+      _autoExecuteActions = false;
+      _hasSeenAutoExecuteWarning = false;
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -101,6 +123,33 @@ class SettingsService extends ChangeNotifier {
     if (_chatLayoutStyle == style) return;
     _chatLayoutStyle = style;
     await _storage.write(key: _keyChatLayoutStyle, value: style.name);
+    notifyListeners();
+  }
+
+  Future<void> setThinkingMode(bool enabled) async {
+    if (_thinkingModeEnabled == enabled) return;
+    _thinkingModeEnabled = enabled;
+    await _storage.write(
+      key: _keyThinkingMode,
+      value: enabled ? 'true' : 'false',
+    );
+    notifyListeners();
+  }
+
+  Future<void> markAutoExecuteWarningSeen() async {
+    if (_hasSeenAutoExecuteWarning) return;
+    _hasSeenAutoExecuteWarning = true;
+    await _storage.write(key: _keyAutoExecuteWarningSeen, value: 'true');
+    notifyListeners();
+  }
+
+  Future<void> setAutoExecuteActions(bool enabled) async {
+    if (_autoExecuteActions == enabled) return;
+    _autoExecuteActions = enabled;
+    await _storage.write(
+      key: _keyAutoExecuteActions,
+      value: enabled ? 'true' : 'false',
+    );
     notifyListeners();
   }
 }

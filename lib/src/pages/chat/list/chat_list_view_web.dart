@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:ai_chat/src/models/chat_item.dart';
 import 'package:ai_chat/src/widgets/date_separator.dart';
 import 'package:ai_chat/src/widgets/message_bubble.dart';
 import 'package:ai_chat/src/widgets/responsive_center.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ChatListView extends StatelessWidget {
   final ScrollController scrollController;
@@ -26,7 +26,8 @@ class ChatListView extends StatelessWidget {
       radius: const Radius.circular(8.0),
       child: ListView.builder(
         controller: scrollController,
-        reverse: true,
+        reverse: false,
+        padding: const EdgeInsets.only(top: 8, bottom: 16),
         physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics()),
         itemCount: items.length,

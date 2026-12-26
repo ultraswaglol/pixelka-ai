@@ -1,24 +1,413 @@
-import 'dart:convert';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/models/agent_event.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+class ApiException implements Exception {
+  final String message;
+  const ApiException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 class AIService {
-  final String _n8nChatUrl = AppConfig.chatUrl;
-  final String _n8nVisionUrl = AppConfig.visionUrl;
-  final String _n8nTtsUrl = AppConfig.ttsUrl;
+  final String _chatUrl = AppConfig.chatUrl;
+  final String _chatStreamUrl = AppConfig.chatStreamUrl;
+  final String _visionUrl = AppConfig.visionUrl;
+  final String _ttsUrl = AppConfig.ttsUrl;
   final String _apiToken = AppConfig.apiToken;
 
-  Future<String> getResponse(String userMessage, String userId) async {
-    if (_n8nChatUrl == 'URL_NOT_FOUND') {
-      return "Ошибка: Не найден N8N_CHAT_URL в конфигурации.";
+  String _currentPlatform() {
+    if (kIsWeb) return 'web';
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return 'android';
+      case TargetPlatform.iOS:
+        return 'ios';
+      case TargetPlatform.linux:
+        return 'linux';
+      case TargetPlatform.macOS:
+        return 'macos';
+      case TargetPlatform.windows:
+        return 'windows';
+      case TargetPlatform.fuchsia:
+        return 'linux';
+    }
+  }
+
+  String _extractServerError(int statusCode, String body) {
+    try {
+      final decoded = json.decode(body);
+      if (decoded is Map<String, dynamic>) {
+        final detail = decoded['detail'] ?? decoded['error'];
+        if (detail != null && detail.toString().trim().isNotEmpty) {
+          return detail.toString().trim();
+        }
+      }
+    } catch (_) {}
+    return 'Ошибка сервера: $statusCode';
+  }
+
+  Uri _resolveFileStreamUri() {
+    final streamUri = Uri.parse(_chatStreamUrl);
+    if (streamUri.path.endsWith('/chat/stream')) {
+      return streamUri.replace(
+        path: streamUri.path.replaceFirst(
+          RegExp(r'/chat/stream$'),
+          '/chat/file/stream',
+        ),
+      );
+    }
+    return streamUri.resolve('/api/v1/chat/file/stream');
+  }
+
+  Uri _resolvePopTurnUri() {
+    if (_chatUrl != 'URL_NOT_FOUND') {
+      final uri = Uri.parse(_chatUrl);
+      if (uri.path.endsWith('/chat')) {
+        return uri.replace(path: '${uri.path}/pop_last_turn');
+      }
+      return uri.resolve('/api/v1/chat/pop_last_turn');
+    }
+    return Uri.parse(_chatStreamUrl).resolve('/api/v1/chat/pop_last_turn');
+  }
+
+  Future<void> popLastTurn(
+    String userId,
+    String chatId, {
+    int count = 1,
+  }) async {
+    if (count <= 0) return;
+    if (_chatUrl == 'URL_NOT_FOUND' && _chatStreamUrl == 'URL_NOT_FOUND') return;
+    try {
+      await http
+          .post(
+            _resolvePopTurnUri(),
+            headers: {
+              'Content-Type': 'application/json',
+              if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
+            },
+            body: json.encode({
+              'userId': userId,
+              'chatId': chatId,
+              'count': count,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('popLastTurn ignored error: $e');
+    }
+  }
+
+  Uri _resolveVisionStreamUri() {
+    if (_visionUrl != 'URL_NOT_FOUND') {
+      final uri = Uri.parse(_visionUrl);
+      if (uri.path.endsWith('/vision/stream')) {
+        return uri;
+      }
+      if (uri.path.endsWith('/vision')) {
+        return uri.replace(path: '${uri.path}/stream');
+      }
+      return uri;
+    }
+    if (_chatStreamUrl != 'URL_NOT_FOUND') {
+      return Uri.parse(_chatStreamUrl).resolve('/api/v1/vision/stream');
+    }
+    throw const ApiException('Не найден URL Vision API в конфигурации.');
+  }
+
+  Stream<AgentEvent> _parseStreamedResponse(
+    http.StreamedResponse streamedResponse,
+  ) async* {
+    final contentType =
+        (streamedResponse.headers['content-type'] ?? '').toLowerCase();
+
+    if (contentType.contains('application/json')) {
+      final body = await streamedResponse.stream.bytesToString();
+      final decoded = json.decode(body);
+      if (decoded is Map<String, dynamic>) {
+        if (decoded['error'] != null) {
+          throw ApiException(decoded['error'].toString());
+        }
+        if (decoded['detail'] != null) {
+          throw ApiException(decoded['detail'].toString());
+        }
+        final output = decoded['output']?.toString();
+        if (output != null && output.isNotEmpty) {
+          yield TextDeltaEvent(output);
+        }
+      }
+      return;
+    }
+
+    final lines = streamedResponse.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+
+    await for (final line in lines) {
+      if (!line.startsWith('data:')) continue;
+      final payload = line.substring(5).trim();
+      if (payload.isEmpty) continue;
+      if (payload == '[DONE]') break;
+
+      try {
+        final decoded = json.decode(payload);
+        if (decoded is! Map<String, dynamic>) continue;
+
+        if (decoded['error'] != null) {
+          throw ApiException(decoded['error'].toString());
+        }
+
+        final type = decoded['type']?.toString();
+        switch (type) {
+          case 'thinking':
+            final t = decoded['thinking']?.toString();
+            if (t != null && t.isNotEmpty) yield ThinkingEvent(t);
+          case 'delta':
+            final d = decoded['delta']?.toString();
+            if (d != null && d.isNotEmpty) yield TextDeltaEvent(d);
+          case 'tool_start':
+            yield ToolStartEvent(
+              id: decoded['id']?.toString() ?? '',
+              name: decoded['name']?.toString() ?? 'tool',
+              label: decoded['label']?.toString() ??
+                  decoded['name']?.toString() ??
+                  'Инструмент',
+              args: decoded['args'] is Map<String, dynamic>
+                  ? decoded['args'] as Map<String, dynamic>
+                  : const {},
+            );
+          case 'tool_end':
+            yield ToolEndEvent(
+              id: decoded['id']?.toString() ?? '',
+              name: decoded['name']?.toString() ?? 'tool',
+              label: decoded['label']?.toString() ??
+                  decoded['name']?.toString() ??
+                  'Инструмент',
+              summary: decoded['summary']?.toString() ?? '',
+              ok: decoded['ok'] != false,
+            );
+          case 'client_action':
+            yield ClientActionEvent(
+              id: decoded['id']?.toString() ?? '',
+              action: decoded['action']?.toString() ?? '',
+              title: decoded['title']?.toString() ?? 'Действие на устройстве',
+              subtitle: decoded['subtitle']?.toString() ?? '',
+              params: decoded['params'] is Map
+                  ? Map<String, dynamic>.from(decoded['params'] as Map)
+                  : const {},
+              requiresConfirmation: decoded['requiresConfirmation'] != false,
+            );
+          case 'file':
+            final fileName = decoded['fileName']?.toString() ?? 'file';
+            final fileUrl = decoded['fileUrl']?.toString() ?? '';
+            if (fileUrl.isNotEmpty) {
+              yield FileGeneratedEvent(fileName: fileName, fileUrl: fileUrl);
+            }
+          default:
+            final thinking = decoded['thinking']?.toString();
+            final delta = decoded['delta']?.toString();
+            if (thinking != null && thinking.isNotEmpty) {
+              yield ThinkingEvent(thinking);
+            }
+            if (delta != null && delta.isNotEmpty) {
+              yield TextDeltaEvent(delta);
+            }
+        }
+      } on FormatException {
+        continue;
+      }
+    }
+  }
+
+  Stream<AgentEvent> streamResponse(
+    String userMessage,
+    String userId,
+    String chatId, {
+    bool think = false,
+    bool autoExecute = false,
+  }) async* {
+    if (_chatStreamUrl == 'URL_NOT_FOUND') {
+      throw const ApiException('Не найден URL бэкенда чата в конфигурации.');
+    }
+
+    final client = http.Client();
+    try {
+      final request = http.Request('POST', Uri.parse(_chatStreamUrl));
+      request.headers.addAll({
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+        if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
+      });
+      request.body = json.encode({
+        'text': userMessage,
+        'userId': userId,
+        'chatId': chatId,
+        'think': think,
+        'platform': _currentPlatform(),
+        'autoExecute': autoExecute,
+      });
+
+      final streamedResponse =
+          await client.send(request).timeout(const Duration(seconds: 180));
+
+      if (streamedResponse.statusCode != 200) {
+        final errBody = await streamedResponse.stream.bytesToString();
+        debugPrint(
+            'Stream Chat API error: ${streamedResponse.statusCode} | $errBody');
+        throw ApiException(
+            _extractServerError(streamedResponse.statusCode, errBody));
+      }
+
+      yield* _parseStreamedResponse(streamedResponse);
+    } finally {
+      client.close();
+    }
+  }
+
+  Stream<AgentEvent> streamFileResponse({
+    String? filePath,
+    Uint8List? fileBytes,
+    required String fileName,
+    String? prompt,
+    required String userId,
+    required String chatId,
+    bool think = false,
+    bool autoExecute = false,
+  }) async* {
+    if (_chatStreamUrl == 'URL_NOT_FOUND') {
+      throw const ApiException('Не найден URL бэкенда чата в конфигурации.');
+    }
+
+    final client = http.Client();
+    try {
+      final request = http.MultipartRequest('POST', _resolveFileStreamUri());
+      request.headers.addAll({
+        'Accept': 'text/event-stream',
+        if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
+      });
+
+      request.fields['userId'] = userId;
+      request.fields['chatId'] = chatId;
+      request.fields['think'] = think.toString();
+      request.fields['platform'] = _currentPlatform();
+      request.fields['autoExecute'] = autoExecute.toString();
+      if (prompt != null && prompt.isNotEmpty) {
+        request.fields['prompt'] = prompt;
+      }
+
+      if ((kIsWeb || filePath == null) && fileBytes != null) {
+        request.files.add(http.MultipartFile.fromBytes(
+          'file',
+          fileBytes,
+          filename: fileName,
+        ));
+      } else if (filePath != null) {
+        request.files.add(await http.MultipartFile.fromPath(
+          'file',
+          filePath,
+          filename: fileName,
+        ));
+      } else {
+        throw const ApiException('Не удалось загрузить данные файла.');
+      }
+
+      final streamedResponse =
+          await client.send(request).timeout(const Duration(seconds: 180));
+
+      if (streamedResponse.statusCode != 200) {
+        final errBody = await streamedResponse.stream.bytesToString();
+        debugPrint(
+            'Stream File API error: ${streamedResponse.statusCode} | $errBody');
+        throw ApiException(
+            _extractServerError(streamedResponse.statusCode, errBody));
+      }
+
+      yield* _parseStreamedResponse(streamedResponse);
+    } finally {
+      client.close();
+    }
+  }
+
+  Stream<AgentEvent> streamVisionResponse({
+    required String imagePath,
+    Uint8List? imageBytes,
+    String? prompt,
+    required String userId,
+    required String chatId,
+    bool think = false,
+    bool autoExecute = false,
+  }) async* {
+    final client = http.Client();
+    try {
+      final request = http.MultipartRequest('POST', _resolveVisionStreamUri());
+      request.headers.addAll({
+        'Accept': 'text/event-stream',
+        if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
+      });
+
+      request.fields['userId'] = userId;
+      request.fields['chatId'] = chatId;
+      request.fields['think'] = think.toString();
+      request.fields['platform'] = _currentPlatform();
+      request.fields['autoExecute'] = autoExecute.toString();
+      if (prompt != null && prompt.isNotEmpty) {
+        request.fields['prompt'] = prompt;
+      }
+
+      if (kIsWeb && imageBytes != null) {
+        request.files.add(http.MultipartFile.fromBytes(
+          'file',
+          imageBytes,
+          filename: 'upload.jpg',
+        ));
+      } else if (imagePath.isNotEmpty) {
+        request.files.add(await http.MultipartFile.fromPath('file', imagePath));
+      } else if (imageBytes != null) {
+        request.files.add(http.MultipartFile.fromBytes(
+          'file',
+          imageBytes,
+          filename: 'upload.jpg',
+        ));
+      } else {
+        throw const ApiException('Не удалось загрузить данные изображения.');
+      }
+
+      final streamedResponse =
+          await client.send(request).timeout(const Duration(seconds: 180));
+
+      if (streamedResponse.statusCode != 200) {
+        final errBody = await streamedResponse.stream.bytesToString();
+        debugPrint(
+            'Stream Vision API error: ${streamedResponse.statusCode} | $errBody');
+        throw ApiException(
+            _extractServerError(streamedResponse.statusCode, errBody));
+      }
+
+      yield* _parseStreamedResponse(streamedResponse);
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<String> getResponse(
+    String userMessage,
+    String userId, {
+    String chatId = 'default',
+    bool think = false,
+    bool autoExecute = false,
+  }) async {
+    if (_chatUrl == 'URL_NOT_FOUND') {
+      return 'Ошибка: Не найден N8N_CHAT_URL в конфигурации.';
     }
     try {
       final response = await http
           .post(
-            Uri.parse(_n8nChatUrl),
+            Uri.parse(_chatUrl),
             headers: {
               'Content-Type': 'application/json',
               if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
@@ -26,9 +415,13 @@ class AIService {
             body: json.encode({
               'text': userMessage,
               'userId': userId,
+              'chatId': chatId,
+              'think': think,
+              'platform': _currentPlatform(),
+              'autoExecute': autoExecute,
             }),
           )
-          .timeout(const Duration(seconds: 90));
+          .timeout(const Duration(seconds: 180));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -47,29 +440,35 @@ class AIService {
             data['fileName'].toString().isNotEmpty) {
           return 'FILE_URL::${data['fileName'].toString()}::${data['fileUrl'].toString()}';
         } else {
-          return "Получен корректный, но пустой ответ от сервера.";
+          return 'Получен корректный, но пустой ответ от сервера.';
         }
       } else {
         debugPrint('Chat API error: ${response.statusCode}');
-        debugPrint('Response body: ${response.body}');
-        return "Ошибка сервера: ${response.statusCode}";
+        return _extractServerError(response.statusCode, response.body);
       }
     } on TimeoutException {
-      return "Сервер слишком долго не отвечает. Попробуйте позже.";
+      return 'Сервер слишком долго не отвечает. Попробуйте позже.';
     } catch (e) {
-      debugPrint('Error sending message to n8n chat endpoint: $e');
-      return "Ошибка сети при отправке сообщения.";
+      debugPrint('Error sending message to chat endpoint: $e');
+      return 'Ошибка сети при отправке сообщения.';
     }
   }
 
-  Future<String> getVisionResponse(String imagePath, Uint8List? imageBytes,
-      String? prompt, String userId) async {
-    if (_n8nVisionUrl == 'URL_NOT_FOUND') {
-      return "Ошибка: Не найден N8N_VISION_URL в конфигурации.";
+  Future<String> getVisionResponse(
+    String imagePath,
+    Uint8List? imageBytes,
+    String? prompt,
+    String userId, {
+    String chatId = 'default',
+    bool think = false,
+    bool autoExecute = false,
+  }) async {
+    if (_visionUrl == 'URL_NOT_FOUND') {
+      return 'Ошибка: Не найден N8N_VISION_URL в конфигурации.';
     }
 
     try {
-      final request = http.MultipartRequest('POST', Uri.parse(_n8nVisionUrl));
+      final request = http.MultipartRequest('POST', Uri.parse(_visionUrl));
       if (_apiToken.isNotEmpty) {
         request.headers['Authorization'] = _apiToken;
       }
@@ -78,6 +477,10 @@ class AIService {
         request.fields['prompt'] = prompt;
       }
       request.fields['userId'] = userId;
+      request.fields['chatId'] = chatId;
+      request.fields['think'] = think.toString();
+      request.fields['platform'] = _currentPlatform();
+      request.fields['autoExecute'] = autoExecute.toString();
 
       if (kIsWeb && imageBytes != null) {
         request.files.add(http.MultipartFile.fromBytes(
@@ -103,33 +506,31 @@ class AIService {
             data['output'].toString().trim().isNotEmpty) {
           return data['output'].toString();
         } else {
-          return "Получен пустой ответ от Vision API.";
+          return 'Получен пустой ответ от Vision API.';
         }
       } else {
-        debugPrint('Vision API error: ${streamedResponse.statusCode}');
         final errorBody = await streamedResponse.stream
             .bytesToString()
-            .catchError((_) => "Не удалось прочитать тело ошибки");
-        debugPrint('Response body: $errorBody');
-        return "Ошибка Vision API: ${streamedResponse.statusCode}";
+            .catchError((_) => '');
+        return _extractServerError(streamedResponse.statusCode, errorBody);
       }
     } on TimeoutException {
-      return "Сервер обработки изображений не отвечает.";
+      return 'Сервер обработки изображений не отвечает.';
     } catch (e) {
-      debugPrint('Error sending image to n8n: $e');
-      return "Сетевая ошибка при отправке изображения.";
+      debugPrint('Error sending image: $e');
+      return 'Сетевая ошибка при отправке изображения.';
     }
   }
 
   Future<Uint8List?> getTtsResponse(String text) async {
-    if (_n8nTtsUrl == 'URL_NOT_FOUND') {
-      debugPrint("TTS URL not found");
+    if (_ttsUrl == 'URL_NOT_FOUND') {
+      debugPrint('TTS URL not found');
       return null;
     }
     try {
       final response = await http
           .post(
-            Uri.parse(_n8nTtsUrl),
+            Uri.parse(_ttsUrl),
             headers: {
               'Content-Type': 'application/json',
               if (_apiToken.isNotEmpty) 'Authorization': _apiToken,
@@ -141,7 +542,7 @@ class AIService {
       if (response.statusCode == 200) {
         return response.bodyBytes;
       } else {
-        debugPrint('TTS API error: ${response.statusCode}');
+        debugPrint('TTS API error: ${response.statusCode} | ${response.body}');
         return null;
       }
     } catch (e) {

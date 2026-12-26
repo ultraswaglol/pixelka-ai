@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:ai_chat/src/models/chat_item.dart';
 import 'package:ai_chat/src/widgets/date_separator.dart';
 import 'package:ai_chat/src/widgets/message_bubble.dart';
 import 'package:ai_chat/src/widgets/responsive_center.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ChatListView extends StatelessWidget {
   final ScrollController scrollController;
@@ -18,47 +18,21 @@ class ChatListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedList(
-      key: listKey,
+    return ListView.builder(
       controller: scrollController,
-      reverse: true,
+      reverse: false,
+      padding: const EdgeInsets.only(top: 8, bottom: 16),
       physics:
           const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-      initialItemCount: items.length,
-      itemBuilder: (context, index, animation) {
-        if (index >= items.length) return const SizedBox.shrink();
-
+      itemCount: items.length,
+      itemBuilder: (context, index) {
         final item = items[index];
         final child = item is MessageItem
             ? MessageBubble(message: item.message)
             : DateSeparator(date: (item as SeparatorItem).date);
 
-        return ResponsiveCenter(
-          child: _AnimatedListItem(animation: animation, child: child),
-        );
+        return ResponsiveCenter(child: child);
       },
-    );
-  }
-}
-
-class _AnimatedListItem extends StatelessWidget {
-  final Animation<double> animation;
-  final Widget child;
-  const _AnimatedListItem({required this.animation, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.5),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutQuad));
-
-    final fadeAnimation =
-        CurvedAnimation(parent: animation, curve: Curves.easeOutQuad);
-
-    return FadeTransition(
-      opacity: fadeAnimation,
-      child: SlideTransition(position: slideAnimation, child: child),
     );
   }
 }

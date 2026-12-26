@@ -11,7 +11,14 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
+  bool get _isMobile =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   Future<void> init() async {
+    if (!_isMobile) return;
+
     tz.initializeTimeZones();
 
     const AndroidInitializationSettings initializationSettingsAndroid =
@@ -30,7 +37,9 @@ class NotificationService {
       iOS: initializationSettingsDarwin,
     );
 
-    await flutterLocalNotificationsPlugin.initialize(initializationSettings);
+    await flutterLocalNotificationsPlugin.initialize(
+      settings: initializationSettings,
+    );
 
     await flutterLocalNotificationsPlugin
         .resolvePlatformSpecificImplementation<
@@ -39,6 +48,8 @@ class NotificationService {
   }
 
   Future<void> scheduleInactivityNotification() async {
+    if (!_isMobile) return;
+
     await flutterLocalNotificationsPlugin.cancelAll();
 
     final scheduledDate =
@@ -59,14 +70,13 @@ class NotificationService {
 
     try {
       await flutterLocalNotificationsPlugin.zonedSchedule(
-        0,
-        'Pixelka скучает! 🥺',
-        'Вы давно не заходили. Я научилась многому новому, давайте пообщаемся!',
-        scheduledDate,
-        notificationDetails,
+        id: 0,
+        title: 'Pixelka скучает! 🥺',
+        body:
+            'Вы давно не заходили. Я научилась многому новому, давайте пообщаемся!',
+        scheduledDate: scheduledDate,
+        notificationDetails: notificationDetails,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
       );
       debugPrint("🔔 Уведомление запланировано на: $scheduledDate");
     } catch (e) {

@@ -1,0 +1,427 @@
+import 'package:ai_chat/src/agent/client_tool_registry.dart';
+import 'package:ai_chat/src/models/agent_event.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+class ActionConfirmationCard extends StatefulWidget {
+  final ClientActionItem actionItem;
+  final ValueChanged<ClientActionItem>? onUpdated;
+  final ClientActionItem Function(ClientActionItem item)? resolveAction;
+  final void Function(ClientActionItem item, ClientActionResult result)?
+      onExecuted;
+
+  const ActionConfirmationCard({
+    super.key,
+    required this.actionItem,
+    this.onUpdated,
+    this.resolveAction,
+    this.onExecuted,
+  });
+
+  @override
+  State<ActionConfirmationCard> createState() => _ActionConfirmationCardState();
+}
+
+class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
+  late String _status;
+  String? _resultMessage;
+  String? _output;
+  bool _isRunning = false;
+  bool _outputExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.actionItem.status;
+    _resultMessage = widget.actionItem.resultMessage;
+    _output = widget.actionItem.output;
+  }
+
+  @override
+  void didUpdateWidget(covariant ActionConfirmationCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldItem = oldWidget.actionItem;
+    final newItem = widget.actionItem;
+    if (oldItem.id != newItem.id ||
+        oldItem.status != newItem.status ||
+        oldItem.resultMessage != newItem.resultMessage ||
+        oldItem.output != newItem.output) {
+      _status = newItem.status;
+      _resultMessage = newItem.resultMessage;
+      _output = newItem.output;
+      if (oldItem.id != newItem.id) {
+        _outputExpanded = false;
+      }
+    }
+  }
+
+  IconData _iconForAction(String action) {
+    switch (action) {
+      case 'manage_files':
+        return Icons.folder_open_rounded;
+      case 'process_image':
+        return Icons.tune_rounded;
+      case 'manage_archive':
+        return Icons.folder_zip_outlined;
+      case 'run_command':
+        return Icons.terminal_rounded;
+      case 'get_device_status':
+        return Icons.devices_outlined;
+      case 'check_network':
+        return Icons.network_check_rounded;
+      case 'set_alarm':
+        return Icons.alarm_rounded;
+      case 'set_timer':
+        return Icons.timer_outlined;
+      case 'create_calendar_event':
+        return Icons.event_rounded;
+      case 'open_maps':
+        return Icons.map_outlined;
+      case 'draft_email':
+        return Icons.email_outlined;
+      case 'draft_sms':
+        return Icons.sms_outlined;
+      case 'open_url':
+        return Icons.open_in_new_rounded;
+      case 'toggle_flashlight':
+        final enabled = widget.actionItem.params['enabled'] != false;
+        return enabled
+            ? Icons.flashlight_on_rounded
+            : Icons.flashlight_off_rounded;
+      default:
+        return Icons.touch_app_outlined;
+    }
+  }
+
+  Future<void> _handleExecute() async {
+    if (_isRunning) return;
+    final isFirstOrRetry = _status == 'pending' || _status == 'error';
+    setState(() => _isRunning = true);
+
+    final resolvedItem = widget.resolveAction != null
+        ? widget.resolveAction!(widget.actionItem)
+        : widget.actionItem;
+
+    final result = await ClientToolRegistry.execute(resolvedItem);
+    if (!mounted) return;
+
+    final nextStatus = result.ok ? 'executed' : 'error';
+    final updated = widget.actionItem.copyWith(
+      status: nextStatus,
+      resultMessage: result.message,
+      output: result.output,
+    );
+
+    setState(() {
+      _isRunning = false;
+      _status = nextStatus;
+      _resultMessage = result.message;
+      _output = result.output;
+    });
+
+    widget.onUpdated?.call(updated);
+
+    if (isFirstOrRetry) {
+      widget.onExecuted?.call(updated, result);
+    }
+  }
+
+  void _handleCancel() {
+    setState(() {
+      _status = 'cancelled';
+      _resultMessage = 'Отменено пользователем';
+    });
+    widget.onUpdated?.call(
+      widget.actionItem.copyWith(
+        status: 'cancelled',
+        resultMessage: 'Отменено пользователем',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final item = widget.actionItem;
+    final isCommand = item.action == 'run_command';
+    final commandText = (item.params['command'] ?? item.subtitle).toString();
+
+    final bgColor = isDark
+        ? theme.colorScheme.primary.withAlpha(24)
+        : theme.colorScheme.primary.withAlpha(14);
+    final borderColor = _status == 'executed'
+        ? Colors.green.withAlpha(140)
+        : _status == 'error'
+            ? theme.colorScheme.error.withAlpha(140)
+            : theme.colorScheme.primary.withAlpha(110);
+
+    final termBg = isDark ? const Color(0xFF101014) : const Color(0xFFECEFF4);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10, bottom: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withAlpha(32),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  _iconForAction(item.action),
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    if (!isCommand && item.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        item.subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (isCommand && commandText.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: termBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: theme.dividerColor.withAlpha(100)),
+              ),
+              child: SelectionArea(
+                child: Text(
+                  '\$ $commandText',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                    color: isDark
+                        ? const Color(0xFFA7F3D0)
+                        : const Color(0xFF065F46),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          if (_isRunning)
+            Row(
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Выполняю...',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            )
+          else if (_status == 'pending')
+            Row(
+              children: [
+                FilledButton.icon(
+                  onPressed: _handleExecute,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: const Text('Выполнить'),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _handleCancel,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Отмена'),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Icon(
+                  _status == 'executed'
+                      ? Icons.check_circle_rounded
+                      : _status == 'cancelled'
+                          ? Icons.cancel_outlined
+                          : Icons.info_outline_rounded,
+                  size: 16,
+                  color: _status == 'executed'
+                      ? Colors.green
+                      : _status == 'cancelled'
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.error,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _resultMessage ??
+                        (_status == 'executed' ? 'Выполнено' : 'Отменено'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: _status == 'executed'
+                          ? Colors.green
+                          : _status == 'cancelled'
+                              ? theme.colorScheme.onSurfaceVariant
+                              : theme.colorScheme.error,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _handleExecute,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(
+                    _status == 'executed'
+                        ? 'Ещё раз'
+                        : _status == 'cancelled'
+                            ? 'Выполнить'
+                            : 'Повторить',
+                  ),
+                ),
+              ],
+            ),
+          if (_output != null && _output!.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() => _outputExpanded = !_outputExpanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      _outputExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _outputExpanded ? 'Скрыть вывод' : 'Показать вывод',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: _output!));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Вывод скопирован'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.copy_rounded,
+                              size: 14,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Копировать',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_outputExpanded)
+              Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxHeight: 200),
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: termBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: theme.dividerColor.withAlpha(100)),
+                ),
+                child: SingleChildScrollView(
+                  child: SelectionArea(
+                    child: Text(
+                      _output!,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        height: 1.4,
+                        color: isDark
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF1F2937),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,10 +1,73 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/data/services/settings_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key});
+
+  Future<void> _handleAutoExecuteToggle(
+    BuildContext context,
+    SettingsService settings,
+    bool enable,
+  ) async {
+    if (!enable) {
+      await settings.setAutoExecuteActions(false);
+      return;
+    }
+
+    if (settings.hasSeenAutoExecuteWarning) {
+      await settings.setAutoExecuteActions(true);
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        final theme = Theme.of(dialogCtx);
+        return AlertDialog(
+          icon: Icon(
+            Icons.warning_amber_rounded,
+            color: Colors.amber.shade700,
+            size: 36,
+          ),
+          title: const Text('Режим автовыполнения'),
+          content: const SizedBox(
+            width: 420,
+            child: Text(
+              'В этом режиме Пикселька будет выполнять действия на устройстве '
+              '(открывать ссылки и карты, ставить таймеры и будильники, проверять '
+              'сеть, а на компьютере — запускать команды терминала) автоматически, '
+              'без вашего подтверждения.\n\n'
+              'ИИ может ошибиться или неверно понять запрос. Потенциально опасные '
+              'команды (sudo, удаление системных файлов и т.п.) всё равно потребуют '
+              'ручного подтверждения, но ответственность за включение режима лежит на вас.\n\n'
+              'Отключить автовыполнение можно в любой момент здесь в настройках.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Понимаю риски, включить'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await settings.markAutoExecuteWarningSeen();
+      await settings.setAutoExecuteActions(true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +158,33 @@ class SettingsCard extends StatelessWidget {
                         settings.setResponseMode(
                             value ? ResponseMode.voice : ResponseMode.text);
                       },
+                    );
+                  },
+                ),
+                const Divider(height: 24),
+                Consumer<SettingsService>(
+                  builder: (context, settings, child) {
+                    if (settings.isLoading) return const SizedBox.shrink();
+                    return _SettingsSwitchTile(
+                      title: 'Режим размышлений',
+                      subtitle:
+                          'Модель сначала продумывает ответ. Полезно для сложных задач, но отвечает дольше.',
+                      value: settings.thinkingModeEnabled,
+                      onChanged: settings.setThinkingMode,
+                    );
+                  },
+                ),
+                const Divider(height: 24),
+                Consumer<SettingsService>(
+                  builder: (context, settings, child) {
+                    if (settings.isLoading) return const SizedBox.shrink();
+                    return _SettingsSwitchTile(
+                      title: 'Автовыполнение действий',
+                      subtitle:
+                          'Агент запускает действия на устройстве и команды сразу, без кнопки подтверждения.',
+                      value: settings.autoExecuteActions,
+                      onChanged: (value) =>
+                          _handleAutoExecuteToggle(context, settings, value),
                     );
                   },
                 ),

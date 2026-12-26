@@ -3,7 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppConfig {
   static String _getDotEnv(String key) {
-    if (kIsWeb) return '';
+    if (kIsWeb || !dotenv.isInitialized) return '';
     return dotenv.env[key] ?? '';
   }
 
@@ -13,6 +13,15 @@ class AppConfig {
     final fromDotEnv = _getDotEnv(dotEnvKey);
     if (fromDotEnv.isNotEmpty) return fromDotEnv;
     return defaultVal;
+  }
+
+  static String _deriveFromChat(String suffix) {
+    final base = chatUrl;
+    if (base == 'URL_NOT_FOUND') return 'URL_NOT_FOUND';
+    if (base.endsWith('/chat')) {
+      return '${base.substring(0, base.length - '/chat'.length)}$suffix';
+    }
+    return 'URL_NOT_FOUND';
   }
 
   static String get apiToken {
@@ -25,9 +34,18 @@ class AppConfig {
     return _val(fromEnv, 'N8N_CHAT_URL');
   }
 
+  static String get chatStreamUrl {
+    const fromEnv = String.fromEnvironment('N8N_CHAT_STREAM_URL');
+    final explicit = _val(fromEnv, 'N8N_CHAT_STREAM_URL', '');
+    if (explicit.isNotEmpty) return explicit;
+    return _deriveFromChat('/chat/stream');
+  }
+
   static String get createUserUrl {
     const fromEnv = String.fromEnvironment('N8N_CREATE_USER_URL');
-    return _val(fromEnv, 'N8N_CREATE_USER_URL');
+    final explicit = _val(fromEnv, 'N8N_CREATE_USER_URL', '');
+    if (explicit.isNotEmpty) return explicit;
+    return _deriveFromChat('/user/create');
   }
 
   static String get referralUrl {
@@ -52,17 +70,23 @@ class AppConfig {
 
   static String get sttUrl {
     const fromEnv = String.fromEnvironment('N8N_STT_URL');
-    return _val(fromEnv, 'N8N_STT_URL');
+    final explicit = _val(fromEnv, 'N8N_STT_URL', '');
+    if (explicit.isNotEmpty) return explicit;
+    return _deriveFromChat('/stt');
   }
 
   static String get visionUrl {
     const fromEnv = String.fromEnvironment('N8N_VISION_URL');
-    return _val(fromEnv, 'N8N_VISION_URL');
+    final explicit = _val(fromEnv, 'N8N_VISION_URL', '');
+    if (explicit.isNotEmpty) return explicit;
+    return _deriveFromChat('/vision');
   }
 
   static String get ttsUrl {
     const fromEnv = String.fromEnvironment('N8N_TTS_URL');
-    return _val(fromEnv, 'N8N_TTS_URL');
+    final explicit = _val(fromEnv, 'N8N_TTS_URL', '');
+    if (explicit.isNotEmpty) return explicit;
+    return _deriveFromChat('/tts');
   }
 
   static String get updateCounterUrl {

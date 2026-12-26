@@ -1,8 +1,9 @@
 import 'dart:async';
+
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/data/services/settings_service.dart';
 import 'package:ai_chat/src/providers/chat_message_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class AnimatedListItem extends StatelessWidget {
@@ -26,32 +27,212 @@ class AnimatedListItem extends StatelessWidget {
   }
 }
 
+class _QuickPrompt {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String prompt;
+
+  const _QuickPrompt({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.prompt,
+  });
+}
+
 class EmptyChatScreen extends StatelessWidget {
-  const EmptyChatScreen({super.key});
+  final ValueChanged<String>? onPromptTap;
+
+  const EmptyChatScreen({super.key, this.onPromptTap});
+
+  List<_QuickPrompt> _promptsForLocale(bool isEnglish) {
+    if (isEnglish) {
+      return const [
+        _QuickPrompt(
+          icon: Icons.travel_explore_rounded,
+          title: 'Web Search',
+          subtitle: 'Check live tech news',
+          prompt: 'Search the web for the latest AI tech news and summarize it briefly',
+        ),
+        _QuickPrompt(
+          icon: Icons.psychology_alt_outlined,
+          title: 'Check Memory',
+          subtitle: 'What you know about me',
+          prompt: 'Check what you remember about me',
+        ),
+        _QuickPrompt(
+          icon: Icons.timer_outlined,
+          title: 'Set a Timer',
+          subtitle: '5 min break',
+          prompt: 'Set a timer for 5 minutes labeled Break',
+        ),
+        _QuickPrompt(
+          icon: Icons.event_rounded,
+          title: 'Calendar Event',
+          subtitle: 'Schedule tomorrow at 15:00',
+          prompt: 'Create a calendar event tomorrow at 15:00 titled Project Sync',
+        ),
+        _QuickPrompt(
+          icon: Icons.description_outlined,
+          title: 'Create Document',
+          subtitle: 'Generate a .docx checklist',
+          prompt: 'Create a docx file with a productive morning checklist',
+        ),
+        _QuickPrompt(
+          icon: Icons.map_outlined,
+          title: 'Open Maps',
+          subtitle: 'Find a location',
+          prompt: 'Open Central Park on the map',
+        ),
+      ];
+    }
+
+    return const [
+      _QuickPrompt(
+        icon: Icons.travel_explore_rounded,
+        title: 'Найти в сети',
+        subtitle: 'Актуальный курс валют',
+        prompt: 'Найди актуальный курс доллара и евро на сегодня',
+      ),
+      _QuickPrompt(
+        icon: Icons.psychology_alt_outlined,
+        title: 'Моя память',
+        subtitle: 'Что ты обо мне помнишь',
+        prompt: 'Проверь, что ты обо мне помнишь',
+      ),
+      _QuickPrompt(
+        icon: Icons.timer_outlined,
+        title: 'Таймер на 5 мин',
+        subtitle: 'Запустить на устройстве',
+        prompt: 'Поставь таймер на 5 минут с подписью Перерыв',
+      ),
+      _QuickPrompt(
+        icon: Icons.event_rounded,
+        title: 'Встреча в календаре',
+        subtitle: 'На завтра в 15:00',
+        prompt: 'Создай встречу в календаре завтра в 15:00 — Созвон',
+      ),
+      _QuickPrompt(
+        icon: Icons.description_outlined,
+        title: 'Создать DOCX',
+        subtitle: 'Чек-лист продуктивного утра',
+        prompt: 'Создай docx-файл с чек-листом продуктивного утра',
+      ),
+      _QuickPrompt(
+        icon: Icons.map_outlined,
+        title: 'Открыть карты',
+        subtitle: 'Найти адрес или место',
+        prompt: 'Открой на карте Красную площадь',
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+    final prompts = _promptsForLocale(isEnglish);
+
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.chat_bubble_outline,
-              size: 70, color: theme.colorScheme.onSurface.withAlpha(102)),
-          const SizedBox(height: 16),
-          Text(l10n.emptyChatTitle, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Text(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.auto_awesome_rounded,
+              size: 54,
+              color: theme.colorScheme.primary.withAlpha(210),
+            ),
+            const SizedBox(height: 14),
+            Text(l10n.emptyChatTitle, style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 6),
+            Text(
               l10n.emptyChatSubtitle,
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.onSurface.withAlpha(153),
               ),
               textAlign: TextAlign.center,
             ),
-          ),
-        ],
+            const SizedBox(height: 24),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final maxW = constraints.maxWidth;
+                final double cardWidth = maxW >= 560
+                    ? (maxW - 20) / 3
+                    : maxW >= 340
+                        ? (maxW - 10) / 2
+                        : maxW;
+
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: prompts.map((item) {
+                    return SizedBox(
+                      width: cardWidth.clamp(150, 240),
+                      child: Material(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: onPromptTap == null
+                              ? null
+                              : () => onPromptTap!(item.prompt),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: theme.dividerColor.withAlpha(120),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  item.icon,
+                                  size: 20,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  item.title,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  item.subtitle,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 12,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -98,6 +279,39 @@ class _TypingIndicatorState extends State<TypingIndicator> {
     super.dispose();
   }
 
+  String _formatElapsed(Duration d) {
+    if (d.inMilliseconds < 100) return '';
+    if (d.inSeconds < 60) {
+      return '${(d.inMilliseconds / 1000).toStringAsFixed(1)} с';
+    }
+    final mins = d.inMinutes;
+    final secs = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minsм $secsс';
+  }
+
+  Widget _buildElapsedBadge(
+    ChatMessageService messageService,
+    ThemeData theme,
+  ) {
+    return ValueListenableBuilder<Duration>(
+      valueListenable: messageService.typingDurationNotifier,
+      builder: (context, duration, _) {
+        final formatted = _formatElapsed(duration);
+        if (formatted.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(left: 10),
+          child: Text(
+            formatted,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant.withAlpha(180),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsService>();
@@ -121,7 +335,9 @@ class _TypingIndicatorState extends State<TypingIndicator> {
     final cardColor = theme.colorScheme.surface;
     final borderColor = theme.dividerColor.withAlpha(128);
     final textStyle = theme.textTheme.bodyMedium?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic);
+      color: theme.colorScheme.onSurfaceVariant,
+      fontStyle: FontStyle.italic,
+    );
 
     const bubbleRadius = Radius.circular(20.0);
     const borderRadius = BorderRadius.only(
@@ -131,20 +347,25 @@ class _TypingIndicatorState extends State<TypingIndicator> {
       bottomRight: bubbleRadius,
     );
 
-    Widget contentWidget;
-    if (messageService.transcriptionStatus != null) {
-      contentWidget =
-          Text(messageService.transcriptionStatus!, style: textStyle);
-    } else {
-      contentWidget = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _GeminiTypingIndicator(),
-          const SizedBox(width: 12),
-          Text(_phrases[_currentPhraseIndex], style: textStyle),
-        ],
-      );
-    }
+    final label =
+        messageService.transcriptionStatus ?? _phrases[_currentPhraseIndex];
+
+    final contentWidget = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _GeminiTypingIndicator(),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            label,
+            style: textStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        _buildElapsedBadge(messageService, theme),
+      ],
+    );
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -173,22 +394,28 @@ class _TypingIndicatorState extends State<TypingIndicator> {
     final cardColor = theme.colorScheme.surface;
     final borderColor = theme.dividerColor.withAlpha(128);
     final textStyle = theme.textTheme.bodyMedium?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic);
+      color: theme.colorScheme.onSurfaceVariant,
+      fontStyle: FontStyle.italic,
+    );
 
-    Widget contentWidget;
-    if (messageService.transcriptionStatus != null) {
-      contentWidget =
-          Text(messageService.transcriptionStatus!, style: textStyle);
-    } else {
-      contentWidget = Row(
-        children: [
-          const _GeminiTypingIndicator(),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Text(_phrases[_currentPhraseIndex], style: textStyle)),
-        ],
-      );
-    }
+    final label =
+        messageService.transcriptionStatus ?? _phrases[_currentPhraseIndex];
+
+    final contentWidget = Row(
+      children: [
+        const _GeminiTypingIndicator(),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            label,
+            style: textStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        _buildElapsedBadge(messageService, theme),
+      ],
+    );
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),

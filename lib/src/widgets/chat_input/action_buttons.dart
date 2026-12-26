@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SendButton extends StatelessWidget {
   final VoidCallback? onPressed;
@@ -29,6 +29,30 @@ class SendButton extends StatelessWidget {
         icon: const Icon(Icons.arrow_upward_rounded),
         color: iconColor,
         onPressed: isDisabled ? null : onPressed,
+      ),
+    );
+  }
+}
+
+class StopButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const StopButton({
+    super.key,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return CircleAvatar(
+      radius: 24,
+      backgroundColor: theme.colorScheme.errorContainer,
+      child: IconButton(
+        icon: const Icon(Icons.stop_rounded),
+        color: theme.colorScheme.onErrorContainer,
+        onPressed: onPressed,
       ),
     );
   }
@@ -88,16 +112,69 @@ class RecordButton extends StatelessWidget {
   }
 }
 
+enum _AttachmentType { image, file }
+
 class AttachmentButton extends StatelessWidget {
-  final VoidCallback onPressed;
-  const AttachmentButton({super.key, required this.onPressed});
+  final VoidCallback onPickImage;
+  final VoidCallback onPickFile;
+  final bool isDisabled;
+
+  const AttachmentButton({
+    super.key,
+    required this.onPickImage,
+    required this.onPickFile,
+    this.isDisabled = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      icon: const Icon(Icons.add_circle_outline_rounded, size: 28),
-      onPressed: onPressed,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final theme = Theme.of(context);
+
+    return PopupMenuButton<_AttachmentType>(
+      enabled: !isDisabled,
+      tooltip: 'Прикрепить',
+      position: PopupMenuPosition.over,
+      offset: const Offset(0, -110),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      icon: Icon(
+        Icons.add_circle_outline_rounded,
+        size: 28,
+        color: isDisabled
+            ? theme.colorScheme.onSurfaceVariant.withAlpha(100)
+            : theme.colorScheme.onSurfaceVariant,
+      ),
+      onSelected: (type) {
+        switch (type) {
+          case _AttachmentType.image:
+            onPickImage();
+          case _AttachmentType.file:
+            onPickFile();
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: _AttachmentType.image,
+          child: Row(
+            children: [
+              Icon(Icons.image_outlined,
+                  size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              const Text('Изображение'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _AttachmentType.file,
+          child: Row(
+            children: [
+              Icon(Icons.description_outlined,
+                  size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              const Text('Файл / Документ'),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

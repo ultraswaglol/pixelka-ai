@@ -1,13 +1,12 @@
-import 'package:ai_chat/src/config/app_config.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:ai_chat/src/data/services/ads/ad_service.dart';
 import 'dart:math';
+import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/ads/ad_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../data/services/auth_service.dart';
-import '../data/services/subscription_service.dart';
 import 'chat_page.dart';
 import 'connect_telegram_page.dart';
 import 'consent_page.dart';
@@ -36,16 +35,19 @@ class _AuthGateState extends State<AuthGate> {
     _checkIfSkippedTelegram();
   }
 
-  Future<void> _loadAppOpenAd(SubscriptionService subService) async {
-    if (kIsWeb) return;
-
-    if (subService.subscriptionData?.subscriptionLevel != 'Free') {
-      debugPrint("[AppOpenAd] Not a Free user, skipping ad.");
-      return;
-    }
+  Future<void> _loadAppOpenAd() async {
+    final isMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (!isMobile) return;
 
     if (_random.nextInt(100) >= 50) {
       debugPrint("[AppOpenAd] 50% chance not met, skipping ad.");
+      return;
+    }
+
+    final adUnitId = AppConfig.appOpenAdId;
+    if (adUnitId.isEmpty || adUnitId == 'URL_NOT_FOUND') {
       return;
     }
 
@@ -55,8 +57,6 @@ class _AuthGateState extends State<AuthGate> {
         _isAdLoading = true;
       });
     }
-
-    final adUnitId = AppConfig.appOpenAdId;
 
     _appOpenAdLoader = await AppOpenAdLoader.create(
       onAdLoaded: (AppOpenAd ad) {
@@ -121,9 +121,9 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer2<AuthService, SubscriptionService>(
-      builder: (context, authService, subService, child) {
-        if (authService.isLoading || subService.isLoading) {
+    return Consumer<AuthService>(
+      builder: (context, authService, child) {
+        if (authService.isLoading) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -133,7 +133,7 @@ class _AuthGateState extends State<AuthGate> {
           _didTryToLoadAd = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
-              _loadAppOpenAd(subService);
+              _loadAppOpenAd();
             }
           });
         }
@@ -145,20 +145,22 @@ class _AuthGateState extends State<AuthGate> {
           _appOpenAd!.show();
 
           _appOpenAd!.setAdEventListener(
-              eventListener: AppOpenAdEventListener(
-            onAdDismissed: () {
-              debugPrint("[AppOpenAd] Ad dismissed.");
-              _appOpenAd!.destroy();
-              _appOpenAd = null;
-              if (mounted) setState(() {});
-            },
-            onAdFailedToShow: (dynamic error) {
-              debugPrint("[AppOpenAd] Ad failed to show: ${error.description}");
-              _appOpenAd!.destroy();
-              _appOpenAd = null;
-              if (mounted) setState(() {});
-            },
-          ));
+            eventListener: AppOpenAdEventListener(
+              onAdDismissed: () {
+                debugPrint("[AppOpenAd] Ad dismissed.");
+                _appOpenAd!.destroy();
+                _appOpenAd = null;
+                if (mounted) setState(() {});
+              },
+              onAdFailedToShow: (dynamic error) {
+                debugPrint(
+                    "[AppOpenAd] Ad failed to show: ${error.description}");
+                _appOpenAd!.destroy();
+                _appOpenAd = null;
+                if (mounted) setState(() {});
+              },
+            ),
+          );
 
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),

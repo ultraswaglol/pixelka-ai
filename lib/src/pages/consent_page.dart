@@ -1,6 +1,6 @@
 import 'package:ai_chat/src/config/app_config.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/services/auth_service.dart';

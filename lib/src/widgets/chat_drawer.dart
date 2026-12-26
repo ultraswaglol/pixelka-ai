@@ -1,6 +1,6 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/models/chat_session.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ChatDrawer extends StatelessWidget {
   final bool isLoading;
@@ -77,14 +77,23 @@ class ChatDrawer extends StatelessWidget {
                           borderRadius: BorderRadius.circular(11.0),
                           onTap: () => onChatSelected(chat.id),
                           onLongPress: () => onChatLongPress(context, chat.id),
+                          onSecondaryTap: () =>
+                              onChatLongPress(context, chat.id),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 14),
                             child: Row(
                               children: [
-                                const Icon(Icons.chat_bubble_outline_rounded,
-                                    size: 20),
-                                const SizedBox(width: 16),
+                                Icon(
+                                  chat.isPinned
+                                      ? Icons.push_pin_rounded
+                                      : Icons.chat_bubble_outline_rounded,
+                                  size: 19,
+                                  color: chat.isPinned
+                                      ? theme.colorScheme.primary
+                                      : null,
+                                ),
+                                const SizedBox(width: 14),
                                 Expanded(
                                   child: Text(
                                     chat.title,

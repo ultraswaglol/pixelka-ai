@@ -1,33 +1,33 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:hive_flutter/hive_flutter.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:appmetrica_plugin/appmetrica_plugin.dart';
+import 'package:ai_chat/src/config/app_config.dart';
 import 'package:ai_chat/src/data/services/ads/ad_service.dart';
 import 'package:ai_chat/src/data/services/notification_service.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:ai_chat/src/config/app_config.dart';
+import 'package:appmetrica_plugin/appmetrica_plugin.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'l10n/app_localizations.dart';
 import 'src/config/app_theme.dart';
-import 'src/models/chat_session.dart';
-import 'src/models/chat_message.dart';
-import 'src/pages/auth_gate.dart';
 import 'src/data/services/auth_service.dart';
-import 'src/data/services/referral_service.dart';
-import 'src/data/services/subscription_service.dart';
-import 'src/data/services/payment_service.dart';
-import 'src/data/services/stt_service.dart';
 import 'src/data/services/settings_service.dart';
-import 'src/providers/chat_session_service.dart';
+import 'src/data/services/stt_service.dart';
+import 'src/models/chat_message.dart';
+import 'src/models/chat_session.dart';
+import 'src/pages/auth_gate.dart';
 import 'src/providers/chat_message_service.dart';
+import 'src/providers/chat_session_service.dart';
 
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+
+    final isMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
 
     if (!kIsWeb) {
       try {
@@ -81,8 +81,9 @@ Future<void> main() async {
     }
 
     await initializeDateFormatting();
-    try {
-      if (!kIsWeb) {
+
+    if (isMobile) {
+      try {
         final appMetricaKey = AppConfig.appMetricaKey;
         if (appMetricaKey.isNotEmpty && appMetricaKey != 'URL_NOT_FOUND') {
           await AppMetrica.activate(AppMetricaConfig(appMetricaKey));
@@ -90,25 +91,29 @@ Future<void> main() async {
         } else {
           debugPrint("⚠️ AppMetrica API Key is missing in .env");
         }
+      } catch (e) {
+        debugPrint("🔴 AppMetrica Init Failed: $e");
       }
-    } catch (e) {
-      debugPrint("🔴 AppMetrica Init Failed: $e");
     }
 
-    try {
-      await MobileAds.initialize();
-    } catch (e) {
-      debugPrint("Mobile Ads Init Failed: $e");
+    if (kIsWeb || isMobile) {
+      try {
+        await MobileAds.initialize();
+      } catch (e) {
+        debugPrint("Mobile Ads Init Failed: $e");
+      }
     }
 
-    try {
-      final notificationService = NotificationService();
-      await notificationService.init();
+    if (isMobile) {
+      try {
+        final notificationService = NotificationService();
+        await notificationService.init();
 
-      await notificationService.scheduleInactivityNotification();
-      debugPrint("🟢 Notifications initialized and scheduled");
-    } catch (e) {
-      debugPrint("🔴 Notification Init Failed: $e");
+        await notificationService.scheduleInactivityNotification();
+        debugPrint("🟢 Notifications initialized and scheduled");
+      } catch (e) {
+        debugPrint("🔴 Notification Init Failed: $e");
+      }
     }
 
     try {
@@ -137,35 +142,22 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthService()),
         Provider(create: (_) => SttService()),
         ChangeNotifierProvider(create: (_) => SettingsService()),
-        ChangeNotifierProxyProvider<AuthService, SubscriptionService>(
-          create: (context) => SubscriptionService(context.read<AuthService>()),
-          update: (context, auth, prev) => prev!..updateDependencies(auth),
-        ),
-        ChangeNotifierProxyProvider<AuthService, ReferralService>(
-          create: (context) => ReferralService(context.read<AuthService>()),
-          update: (context, auth, prev) => prev!..updateDependencies(auth),
-        ),
-        ChangeNotifierProxyProvider<AuthService, PaymentService>(
-          create: (context) => PaymentService(context.read<AuthService>()),
-          update: (context, auth, prev) => prev!..updateDependencies(auth),
-        ),
         ChangeNotifierProxyProvider<AuthService, ChatSessionService>(
           create: (context) => ChatSessionService(context.read<AuthService>()),
           update: (context, auth, prev) => prev!,
         ),
-        ChangeNotifierProxyProvider4<ChatSessionService, SttService,
-            SettingsService, SubscriptionService, ChatMessageService>(
+        ChangeNotifierProxyProvider3<ChatSessionService, SttService,
+            SettingsService, ChatMessageService>(
           create: (context) => ChatMessageService(
             context.read<ChatSessionService>(),
             context.read<SttService>(),
             context.read<SettingsService>(),
-            context.read<SubscriptionService>(),
           ),
-          update: (context, session, stt, settings, subscription, prev) {
+          update: (context, session, stt, settings, prev) {
             if (prev == null) {
-              return ChatMessageService(session, stt, settings, subscription);
+              return ChatMessageService(session, stt, settings);
             }
-            prev.updateDependencies(session, stt, settings, subscription);
+            prev.updateDependencies(session, stt, settings);
             return prev;
           },
         ),
@@ -193,11 +185,9 @@ class PixelkaApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Pixelka AI',
-      localizationsDelegates: const [
+      localizationsDelegates: [
         AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: const [
         Locale('ru'),
@@ -207,6 +197,10 @@ class PixelkaApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: settingsService.themeMode,
+      builder: (context, child) {
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(child: child!);
+      },
       home: const AuthGate(),
     );
   }

@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'package:ai_chat/l10n/app_localizations.dart';
-import 'package:ai_chat/src/data/services/subscription_service.dart';
 import 'package:ai_chat/src/models/chat_item.dart';
 import 'package:ai_chat/src/models/chat_message.dart';
 import 'package:ai_chat/src/providers/chat_message_service.dart';
@@ -8,15 +6,15 @@ import 'package:ai_chat/src/providers/chat_session_service.dart';
 import 'package:ai_chat/src/widgets/chat_drawer.dart';
 import 'package:ai_chat/src/widgets/chat_input_area.dart';
 import 'package:ai_chat/src/widgets/responsive_center.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'chat/chat_logic_mixin.dart';
 import 'chat/chat_widgets.dart';
-import 'profile_page.dart';
-
 import 'chat/list/chat_list_view.dart';
+import 'profile_page.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
@@ -32,6 +30,7 @@ class _ChatPageState extends State<ChatPage>
 
   List<ChatItem> _currentItems = [];
   bool _showScrollDownButton = false;
+  bool _isAutoScrollEnabled = true;
   String? _lastProcessedChatId;
 
   @override
@@ -42,19 +41,6 @@ class _ChatPageState extends State<ChatPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final sessionService = context.read<ChatSessionService>();
-        final messageService = context.read<ChatMessageService>();
-
-        messageService.onLimitReachedCallback = () {
-          if (mounted) {
-            context.read<SubscriptionService>().showLimitResetOffer(context);
-          }
-        };
-
-        if (sessionService.chatSessions.isEmpty && !sessionService.isLoading) {
-          final l10n = AppLocalizations.of(context)!;
-          sessionService.createNewChat(l10n.newChat);
-        }
-
         _updateList(sessionService, forceUpdate: true);
         sessionService.addListener(_onChatUpdate);
       }
@@ -98,26 +84,73 @@ class _ChatPageState extends State<ChatPage>
           items.add(MessageItem(message));
         }
       }
-      return items.reversed.toList();
+      return items;
     } catch (e) {
-      debugPrint("Error calculating items: $e");
+      debugPrint('Error calculating items: $e');
       return [];
     }
   }
 
   void _scrollListener() {
-    if (!mounted) return;
-    final shouldShow = _scrollController.hasClients &&
-        _scrollController.position.pixels < -300;
+    if (!mounted || !_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final distanceFromBottom = pos.maxScrollExtent - pos.pixels;
+
+    if (distanceFromBottom <= 16 && !_isAutoScrollEnabled) {
+      _isAutoScrollEnabled = true;
+    }
+
+    final shouldShow = distanceFromBottom > 300;
     if (shouldShow != _showScrollDownButton) {
       setState(() => _showScrollDownButton = shouldShow);
     }
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is PointerScrollEvent && event.scrollDelta.dy < 0) {
+      _isAutoScrollEnabled = false;
+    }
+  }
+
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (!_scrollController.hasClients) return false;
+
+    if (notification is UserScrollNotification) {
+      if (notification.direction == ScrollDirection.forward) {
+        _isAutoScrollEnabled = false;
+      } else if (notification.direction == ScrollDirection.reverse) {
+        final pos = _scrollController.position;
+        if (pos.maxScrollExtent - pos.pixels <= 24) {
+          _isAutoScrollEnabled = true;
+        }
+      }
+    } else if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _isAutoScrollEnabled = false;
+    } else if (notification is ScrollUpdateNotification &&
+        notification.scrollDelta != null &&
+        notification.scrollDelta! < 0) {
+      _isAutoScrollEnabled = false;
+    }
+    return false;
   }
 
   void _onChatUpdate() {
     if (!mounted) return;
     final sessionService = context.read<ChatSessionService>();
     _updateList(sessionService);
+  }
+
+  void _jumpToBottomAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isAutoScrollEnabled || !_scrollController.hasClients) {
+        return;
+      }
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      if (_scrollController.position.pixels < maxExtent) {
+        _scrollController.jumpTo(maxExtent);
+      }
+    });
   }
 
   void _updateList(ChatSessionService sessionService,
@@ -127,68 +160,29 @@ class _ChatPageState extends State<ChatPage>
 
     if (chatChanged) {
       _lastProcessedChatId = currentChatId;
+      _isAutoScrollEnabled = true;
     }
 
     final newItems = _calculateGroupedItems(sessionService);
 
-    if (kIsWeb) {
-      setState(() {
-        _currentItems = newItems;
-      });
-      if (chatChanged || forceUpdate) {
-        Future.delayed(const Duration(milliseconds: 50), scrollToBottom);
-      } else {
-        _checkAndScrollToBottom();
-      }
-      return;
-    }
+    setState(() {
+      _currentItems = newItems;
+    });
 
-    if (chatChanged || forceUpdate) {
-      setState(() {
-        _currentItems = newItems;
-      });
-      return;
-    }
-
-    final int oldLength = _currentItems.length;
-    final int newLength = newItems.length;
-    final int diff = newLength - oldLength;
-
-    if (newLength < oldLength) {
-      setState(() {
-        _currentItems = newItems;
-      });
-    } else if (diff > 0 && diff <= 3) {
-      for (int i = 0; i < diff; i++) {
-        final itemIndexInNewList = (diff - 1) - i;
-        final itemToAdd = newItems[itemIndexInNewList];
-        _currentItems.insert(0, itemToAdd);
-        _listKey.currentState
-            ?.insertItem(0, duration: const Duration(milliseconds: 300));
-      }
-    } else if (diff != 0) {
-      setState(() {
-        _currentItems = newItems;
-      });
-    }
-
-    _checkAndScrollToBottom();
-  }
-
-  void _checkAndScrollToBottom() {
-    final messageService = context.read<ChatMessageService>();
-    if (messageService.isTyping &&
-        _scrollController.hasClients &&
-        _scrollController.position.pixels > -100) {
-      Future.delayed(const Duration(milliseconds: 100), scrollToBottom);
+    if (chatChanged || forceUpdate || _isAutoScrollEnabled) {
+      _jumpToBottomAfterFrame();
     }
   }
 
   @override
   void scrollToBottom() {
+    _isAutoScrollEnabled = true;
     if (_scrollController.hasClients) {
-      _scrollController.animateTo(0.0,
-          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
     }
   }
 
@@ -201,27 +195,50 @@ class _ChatPageState extends State<ChatPage>
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth > 900;
 
+    final showTypingIndicator = messageService.isWaitingFirstToken ||
+        messageService.transcriptionStatus != null;
+
     final chatContent = Stack(
       children: [
         Column(
           children: [
             Expanded(
               child: _currentItems.isEmpty
-                  ? const ResponsiveCenter(child: EmptyChatScreen())
-                  : ChatListView(
-                      scrollController: _scrollController,
-                      items: _currentItems,
-                      listKey: _listKey,
+                  ? ResponsiveCenter(
+                      child: EmptyChatScreen(
+                        onPromptTap: messageService.isTyping
+                            ? null
+                            : (prompt) {
+                                messageService.handleSendMessage(prompt, l10n);
+                                Future.delayed(
+                                  const Duration(milliseconds: 50),
+                                  scrollToBottom,
+                                );
+                              },
+                      ),
+                    )
+                  : Listener(
+                      onPointerSignal: _handlePointerSignal,
+                      child: NotificationListener<ScrollNotification>(
+                        onNotification: _handleScrollNotification,
+                        child: ChatListView(
+                          scrollController: _scrollController,
+                          items: _currentItems,
+                          listKey: _listKey,
+                        ),
+                      ),
                     ),
             ),
-            if (messageService.isTyping)
+            if (showTypingIndicator)
               const ResponsiveCenter(child: TypingIndicator()),
             ResponsiveCenter(
               child: ChatInputArea(
                 isBotTyping: messageService.isTyping,
                 onSendText: messageService.handleSendMessage,
                 onSendImage: messageService.sendImageMessage,
+                onSendFile: messageService.sendFileMessage,
                 onSendVoice: messageService.sendVoiceMessage,
+                onStopGeneration: messageService.stopGeneration,
                 onScrollToBottom: scrollToBottom,
               ),
             ),

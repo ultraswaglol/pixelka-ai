@@ -9,9 +9,14 @@ class SttService {
   final String _apiToken = AppConfig.apiToken;
 
   Future<Map<String, String?>?> getTranscriptionAndResponse(
-      String filePath, String userId) async {
+    String filePath,
+    String userId, {
+    String chatId = 'default',
+    bool think = false,
+    bool onlyTranscribe = true,
+  }) async {
     if (_sttUrl == 'URL_NOT_FOUND') {
-      debugPrint("STT URL not found in config");
+      debugPrint('STT URL not found in config');
       return null;
     }
 
@@ -23,6 +28,9 @@ class SttService {
       }
 
       request.fields['userId'] = userId;
+      request.fields['chatId'] = chatId;
+      request.fields['think'] = think.toString();
+      request.fields['onlyTranscribe'] = onlyTranscribe.toString();
 
       if (kIsWeb) {
         final blobResponse = await http.get(Uri.parse(filePath));
@@ -67,7 +75,7 @@ class SttService {
       } else {
         final errorBody = await streamedResponse.stream
             .bytesToString()
-            .catchError((_) => "Failed to read error body");
+            .catchError((_) => 'Failed to read error body');
         debugPrint(
             'STT API error: ${streamedResponse.statusCode}, Body: $errorBody');
         return null;

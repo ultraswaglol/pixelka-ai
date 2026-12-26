@@ -1,8 +1,9 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/models/chat_session.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:ai_chat/src/providers/chat_session_service.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 abstract class ChatScroller {
   void scrollToBottom();
@@ -106,37 +107,58 @@ mixin ChatLogic<T extends StatefulWidget> on State<T> implements ChatScroller {
     }
 
     final l10n = AppLocalizations.of(context)!;
+    final shortId = chat.id.length > 8 ? chat.id.substring(0, 8) : chat.id;
 
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Wrap(
-        children: [
-          ListTile(
-            leading: Icon(
-              chat.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.tag_rounded),
+              title: const Text('Скопировать ID чата'),
+              subtitle: Text(
+                shortId,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: shortId));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('ID чата скопирован: $shortId'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
             ),
-            title: Text(chat.isPinned ? l10n.unpin : l10n.pin),
-            onTap: () => pinUnpinChat(chat.id),
-          ),
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(l10n.rename),
-            onTap: () {
-              Navigator.pop(ctx);
-              showRenameDialog(chat);
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.delete_forever_outlined,
-                color: Theme.of(context).colorScheme.error),
-            title: Text(l10n.delete,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            onTap: () {
-              Navigator.pop(ctx);
-              showDeleteConfirmationDialog(chat.id);
-            },
-          ),
-        ],
+            ListTile(
+              leading: Icon(
+                chat.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+              ),
+              title: Text(chat.isPinned ? l10n.unpin : l10n.pin),
+              onTap: () => pinUnpinChat(chat.id),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(l10n.rename),
+              onTap: () {
+                Navigator.pop(ctx);
+                showRenameDialog(chat);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_forever_outlined,
+                  color: Theme.of(context).colorScheme.error),
+              title: Text(l10n.delete,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              onTap: () {
+                Navigator.pop(ctx);
+                showDeleteConfirmationDialog(chat.id);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
