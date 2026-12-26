@@ -2,7 +2,7 @@ import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/config/app_config.dart';
 import 'package:ai_chat/src/data/services/payment_service.dart';
 import 'package:ai_chat/src/data/services/subscription_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -104,70 +104,18 @@ class _SubscriptionDataViewState extends State<_SubscriptionDataView> {
   @override
   void initState() {
     super.initState();
-    _createRewardedAdLoader();
+    _rewardedAdLoader = RewardedAdLoader();
   }
 
   @override
   void dispose() {
     _rewardedAdLoader?.cancelLoading();
+    _rewardedAdLoader?.destroy();
     super.dispose();
   }
 
-  Future<void> _createRewardedAdLoader() async {
-    _rewardedAdLoader = await RewardedAdLoader.create(
-      onAdLoaded: (RewardedAd ad) {
-        debugPrint("--- [SDK] SUCCESS: Ad Loaded! Now showing... ---");
-        if (mounted) {
-          setState(() {
-            _isLoadingAd = false;
-          });
-        }
-        ad.show();
-        ad.setAdEventListener(
-          eventListener: RewardedAdEventListener(
-            onAdDismissed: () => debugPrint("--- [SDK] Ad Dismissed ---"),
-            onRewarded: (reward) async {
-              debugPrint("--- [SDK] REWARDED! Applying server logic...");
-
-              if (!mounted) return;
-              final subscriptionService = context.read<SubscriptionService>();
-
-              final success = await subscriptionService.applyAdReward();
-
-              if (!mounted) return;
-              final scaffoldMessenger = ScaffoldMessenger.of(context);
-              final l10n = AppLocalizations.of(context)!;
-
-              scaffoldMessenger
-                ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(
-                  content:
-                      Text(success ? l10n.rewardReceived : l10n.rewardError),
-                  behavior: SnackBarBehavior.floating,
-                ));
-            },
-            onAdFailedToShow: (error) => debugPrint(
-                "--- [SDK] ERROR: Failed to show ad. Desc: ${error.description} ---"),
-          ),
-        );
-      },
-      onAdFailedToLoad: (AdRequestError error) {
-        debugPrint(
-            "--- [SDK] ERROR: Failed to load ad. Code: ${error.code}, Desc: ${error.description} ---");
-        if (mounted) {
-          setState(() {
-            _isLoadingAd = false;
-          });
-        }
-      },
-    );
-  }
-
   Future<void> _loadAndShowAd() async {
-    if (_rewardedAdLoader == null) {
-      debugPrint("--- [ERROR] Loader is not ready yet! ---");
-      await _createRewardedAdLoader();
-    }
+    _rewardedAdLoader ??= RewardedAdLoader();
     if (mounted) {
       setState(() {
         _isLoadingAd = true;
@@ -191,8 +139,60 @@ class _SubscriptionDataViewState extends State<_SubscriptionDataView> {
       return;
     }
 
-    final adRequestConfiguration = AdRequestConfiguration(adUnitId: adUnitId);
-    _rewardedAdLoader!.loadAd(adRequestConfiguration: adRequestConfiguration);
+    try {
+      final ad = await _rewardedAdLoader!.loadAd(
+        adRequest: AdRequest(adUnitId: adUnitId),
+      );
+      debugPrint("--- [SDK] SUCCESS: Ad Loaded! Now showing... ---");
+      if (mounted) {
+        setState(() {
+          _isLoadingAd = false;
+        });
+      }
+      ad.setAdEventListener(
+        eventListener: RewardedAdEventListener(
+          onAdDismissed: () => debugPrint("--- [SDK] Ad Dismissed ---"),
+          onRewarded: (reward) async {
+            debugPrint("--- [SDK] REWARDED! Applying server logic...");
+
+            if (!mounted) return;
+            final subscriptionService = context.read<SubscriptionService>();
+
+            final success = await subscriptionService.applyAdReward();
+
+            if (!mounted) return;
+            final scaffoldMessenger = ScaffoldMessenger.of(context);
+            final l10n = AppLocalizations.of(context)!;
+
+            scaffoldMessenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(
+                content:
+                    Text(success ? l10n.rewardReceived : l10n.rewardError),
+                behavior: SnackBarBehavior.floating,
+              ));
+          },
+          onAdFailedToShow: (error) => debugPrint(
+              "--- [SDK] ERROR: Failed to show ad. Desc: ${error.description} ---"),
+        ),
+      );
+      await ad.show();
+    } on AdRequestError catch (error) {
+      debugPrint(
+          "--- [SDK] ERROR: Failed to load ad. Code: ${error.code}, Desc: ${error.description} ---");
+      if (mounted) {
+        setState(() {
+          _isLoadingAd = false;
+        });
+      }
+    } catch (e) {
+      debugPrint("--- [SDK] ERROR: Failed to load ad: $e ---");
+      if (mounted) {
+        setState(() {
+          _isLoadingAd = false;
+        });
+      }
+    }
   }
 
   Future<void> _initiatePayment(BuildContext context,

@@ -1,52 +1,21 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
-class MobileAds {
+class YandexAds {
   static Future<void> initialize() async {
-    debugPrint("WEB STUB: MobileAds.initialize() called. Skipping.");
+    debugPrint("STUB: YandexAds.initialize() called. Skipping.");
   }
 }
 
-class RewardedAdLoader {
-  static Future<RewardedAdLoader> create({
-    required Function(RewardedAd) onAdLoaded,
-    required Function(AdRequestError) onAdFailedToLoad,
-  }) async {
-    debugPrint("WEB STUB: RewardedAdLoader.create() called.");
-    return RewardedAdLoader();
-  }
-
-  void loadAd({required AdRequestConfiguration adRequestConfiguration}) {
-    debugPrint(
-        "WEB STUB: RewardedAdLoader.loadAd() called. Triggering failure.");
-  }
-
-  void cancelLoading() {}
-}
-
-class RewardedAd {
-  Future<void> show() async {}
-  void setAdEventListener({required RewardedAdEventListener eventListener}) {}
-  Future<void> destroy() async {}
-}
-
-class AdRequestConfiguration {
+class AdRequest {
   final String adUnitId;
-  const AdRequestConfiguration({required this.adUnitId});
+  const AdRequest({required this.adUnitId});
 }
 
-class RewardedAdEventListener {
-  final Function()? onAdDismissed;
-  final Function(dynamic)? onAdFailedToShow;
-  final Function(dynamic)? onRewarded;
-  const RewardedAdEventListener(
-      {this.onAdDismissed, this.onAdFailedToShow, this.onRewarded});
-}
-
-class AdRequestError {
+class AdRequestError implements Exception {
   final int code;
   final String description;
-  const AdRequestError({this.code = 0, this.description = "Web Stub Error"});
+  const AdRequestError({this.code = 0, this.description = "Stub Error"});
 }
 
 class ImpressionData {
@@ -57,30 +26,46 @@ class ImpressionData {
 class Reward {
   final int amount;
   final String type;
-  const Reward({this.amount = 0, this.type = "web"});
+  const Reward({this.amount = 0, this.type = "stub"});
+}
+
+class RewardedAdLoader {
+  Future<RewardedAd> loadAd({required AdRequest adRequest}) async {
+    throw const AdRequestError(description: "RewardedAd not supported here");
+  }
+
+  void cancelLoading() {}
+  void destroy() {}
+}
+
+class RewardedAd {
+  Future<void> show() async {}
+  Future<void> setAdEventListener(
+      {required RewardedAdEventListener eventListener}) async {}
+  Future<void> destroy() async {}
+}
+
+class RewardedAdEventListener {
+  final Function()? onAdDismissed;
+  final Function(dynamic)? onAdFailedToShow;
+  final Function(dynamic)? onRewarded;
+  const RewardedAdEventListener(
+      {this.onAdDismissed, this.onAdFailedToShow, this.onRewarded});
 }
 
 class AppOpenAdLoader {
-  static Future<AppOpenAdLoader> create({
-    required Function(AppOpenAd) onAdLoaded,
-    required Function(AdRequestError) onAdFailedToLoad,
-  }) async {
-    debugPrint("WEB STUB: AppOpenAdLoader.create() called.");
-    onAdFailedToLoad(
-        const AdRequestError(description: "AppOpenAd not supported on Web"));
-    return AppOpenAdLoader();
+  Future<AppOpenAd> loadAd({required AdRequest adRequest}) async {
+    throw const AdRequestError(description: "AppOpenAd not supported here");
   }
 
-  void loadAd({required AdRequestConfiguration adRequestConfiguration}) {
-    debugPrint("WEB STUB: AppOpenAdLoader.loadAd() called.");
-  }
-
+  void cancelLoading() {}
   void destroy() {}
 }
 
 class AppOpenAd {
   Future<void> show() async {}
-  void setAdEventListener({required AppOpenAdEventListener eventListener}) {}
+  Future<void> setAdEventListener(
+      {required AppOpenAdEventListener eventListener}) async {}
   Future<void> destroy() async {}
 }
 
@@ -91,27 +76,19 @@ class AppOpenAdEventListener {
 }
 
 class InterstitialAdLoader {
-  static Future<InterstitialAdLoader> create({
-    required Function(InterstitialAd) onAdLoaded,
-    required Function(AdRequestError) onAdFailedToLoad,
-  }) async {
-    debugPrint("WEB STUB: InterstitialAdLoader.create() called.");
-    onAdFailedToLoad(const AdRequestError(
-        description: "InterstitialAd not supported on Web"));
-    return InterstitialAdLoader();
-  }
-
-  void loadAd({required AdRequestConfiguration adRequestConfiguration}) {
-    debugPrint("WEB STUB: InterstitialAdLoader.loadAd() called.");
+  Future<InterstitialAd> loadAd({required AdRequest adRequest}) async {
+    throw const AdRequestError(
+        description: "InterstitialAd not supported here");
   }
 
   void cancelLoading() {}
+  void destroy() {}
 }
 
 class InterstitialAd {
   Future<void> show() async {}
-  void setAdEventListener(
-      {required InterstitialAdEventListener eventListener}) {}
+  Future<void> setAdEventListener(
+      {required InterstitialAdEventListener eventListener}) async {}
   Future<void> destroy() async {}
 }
 
@@ -142,9 +119,8 @@ class BannerAd {
   });
 
   Future<void> loadAd() async {
-    debugPrint("WEB STUB: BannerAd.loadAd() called. Triggering failure.");
     onAdFailedToLoad(
-        const AdRequestError(description: "BannerAd not supported on Web"));
+        const AdRequestError(description: "BannerAd not supported here"));
   }
 
   Future<void> destroy() async {}
@@ -157,10 +133,6 @@ class BannerAdSize {
       : height = maxHeight;
 
   double toDouble() => height.toDouble();
-}
-
-class AdRequest {
-  const AdRequest();
 }
 
 class AdWidget extends StatelessWidget {

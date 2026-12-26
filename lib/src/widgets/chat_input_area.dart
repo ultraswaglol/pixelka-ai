@@ -1,5 +1,6 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/services/audio_recording_service.dart';
+import 'package:ai_chat/src/utils/blob/blob_helper.dart';
 import 'package:ai_chat/src/utils/clipboard_image/clipboard_image.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -226,18 +227,26 @@ class _ChatInputAreaState extends State<ChatInputArea> {
           await ImagePicker().pickImage(source: ImageSource.gallery);
 
       if (imageFile != null) {
-        final path = imageFile.path.toLowerCase();
-
-        if (!path.endsWith('.jpg') &&
-            !path.endsWith('.jpeg') &&
-            !path.endsWith('.png') &&
-            !path.endsWith('.webp') &&
-            !path.endsWith('.bmp')) {
+        final nameOrPath =
+            (imageFile.name.isNotEmpty ? imageFile.name : imageFile.path)
+                .toLowerCase();
+        const allowedImageExts = [
+          '.jpg',
+          '.jpeg',
+          '.png',
+          '.webp',
+          '.bmp',
+          '.gif',
+          '.heic',
+          '.heif',
+        ];
+        final hasExt = nameOrPath.contains('.');
+        if (hasExt && !allowedImageExts.any(nameOrPath.endsWith)) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                    'Выберите изображение (JPG, PNG, WEBP). Для документов используйте «Файл / Документ».'),
+                    'Выберите изображение (JPG, PNG, WEBP, HEIC). Для документов используйте «Файл / Документ».'),
                 backgroundColor: Colors.orange,
               ),
             );
@@ -353,6 +362,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
         if (recordedDuration > const Duration(milliseconds: 500)) {
           widget.onSendVoice(path, l10n);
         } else {
+          await deleteLocalFile(path);
           _showSnackbar(l10n.recordingTooShort);
         }
       }

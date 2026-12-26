@@ -1,6 +1,6 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/data/services/referral_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 

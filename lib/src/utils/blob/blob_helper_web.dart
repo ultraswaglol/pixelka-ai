@@ -15,6 +15,14 @@ Future<String?> saveImageFile(String sourcePath, {Uint8List? bytes}) async {
   return sourcePath;
 }
 
+Future<String?> savePickedFile(
+  String? sourcePath,
+  String fileName, {
+  Uint8List? bytes,
+}) async {
+  return sourcePath;
+}
+
 Future<void> deleteLocalFile(String path) async {
   try {
     if (path.startsWith('blob:')) {

@@ -98,7 +98,7 @@ Future<void> main() async {
 
     if (kIsWeb || isMobile) {
       try {
-        await MobileAds.initialize();
+        await YandexAds.initialize();
       } catch (e) {
         debugPrint("Mobile Ads Init Failed: $e");
       }

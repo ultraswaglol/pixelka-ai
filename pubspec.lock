@@ -1182,10 +1182,10 @@ packages:
     dependency: "direct main"
     description:
       name: yandex_mobileads
-      sha256: "126bfdd971f4b846faa1955f3ed024ea0f557e7effc06e5825d480ee21e9b55d"
+      sha256: "1784c1a79ff544d6747ec946a9669506dd9effaaba7a0b29606d60d9d62a8afe"
       url: "https://pub.dev"
     source: hosted
-    version: "7.18.0"
+    version: "8.8.0"
 sdks:
   dart: ">=3.13.0 <4.0.0"
   flutter: ">=3.47.0"

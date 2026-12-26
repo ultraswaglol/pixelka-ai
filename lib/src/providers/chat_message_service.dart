@@ -78,13 +78,24 @@ String _buildContinuationPrompt(
       'ответ простым человеческим языком без лишнего жаргона.';
 }
 
+int _extractBackendTurns(String raw) {
+  final match = RegExp(r'<turns>(\d+)</turns>').firstMatch(raw);
+  if (match != null) {
+    final parsed = int.tryParse(match.group(1)!);
+    if (parsed != null && parsed > 0) return parsed;
+  }
+  return 1;
+}
+
 ({
   int elapsedMs,
+  int backendTurns,
   String thinking,
   List<Map<String, dynamic>> toolSteps,
   List<ClientActionItem> clientActions,
 }) _parseExistingBubbleState(String raw) {
   int elapsedMs = 0;
+  int backendTurns = _extractBackendTurns(raw);
   String thinking = '';
   final toolSteps = <Map<String, dynamic>>[];
   final clientActions = <ClientActionItem>[];
@@ -133,6 +144,7 @@ String _buildContinuationPrompt(
 
   return (
     elapsedMs: elapsedMs,
+    backendTurns: backendTurns,
     thinking: thinking,
     toolSteps: toolSteps,
     clientActions: clientActions,
@@ -433,7 +445,7 @@ class ChatMessageService extends ChangeNotifier {
     for (int i = idx + 1; i < chat.messages.length; i++) {
       final msg = chat.messages[i];
       if (!msg.isUserMessage && msg.type == MessageType.text) {
-        turnsToPop++;
+        turnsToPop += _extractBackendTurns(msg.text);
       }
     }
 
@@ -480,6 +492,7 @@ class ChatMessageService extends ChangeNotifier {
     }
 
     final isLatestTurn = removeEndIdx == chat.messages.length - 1;
+    final turnsToPop = _extractBackendTurns(targetBotMessage.text);
 
     chat.messages.removeRange(targetIdx, removeEndIdx + 1);
     await chat.save();
@@ -490,7 +503,7 @@ class ChatMessageService extends ChangeNotifier {
     _setTyping(true);
 
     if (isLatestTurn) {
-      await _aiService.popLastTurn(userId, chat.id);
+      await _aiService.popLastTurn(userId, chat.id, count: turnsToPop);
     }
 
     Stream<AgentEvent> stream;
@@ -578,18 +591,13 @@ class ChatMessageService extends ChangeNotifier {
     }
 
     try {
-      _interstitialAdLoader = await InterstitialAdLoader.create(
-        onAdLoaded: (InterstitialAd ad) {
-          ad.show();
-        },
-        onAdFailedToLoad: (AdRequestError error) {
-          debugPrint('[ADS] Failed: ${error.description}');
-        },
+      _interstitialAdLoader ??= InterstitialAdLoader();
+      final ad = await _interstitialAdLoader!.loadAd(
+        adRequest: AdRequest(adUnitId: _interstitialAdUnitId),
       );
-      final adRequestConfiguration =
-          AdRequestConfiguration(adUnitId: _interstitialAdUnitId);
-      _interstitialAdLoader!
-          .loadAd(adRequestConfiguration: adRequestConfiguration);
+      await ad.show();
+    } on AdRequestError catch (error) {
+      debugPrint('[ADS] Failed: ${error.description}');
     } catch (e) {
       debugPrint('[ADS] Error loading interstitial: $e');
     }
@@ -645,6 +653,7 @@ class ChatMessageService extends ChangeNotifier {
     final isVoiceReply = _settingsService.responseMode == ResponseMode.voice;
     final runStopwatch = Stopwatch()..start();
     int baseElapsedMs = 0;
+    int backendTurns = 1;
 
     final thinkingBuffer = StringBuffer();
     final contentBuffer = StringBuffer();
@@ -661,6 +670,7 @@ class ChatMessageService extends ChangeNotifier {
         chat.messages[assistantMsgIndex].text,
       );
       baseElapsedMs = existing.elapsedMs;
+      backendTurns = existing.backendTurns + 1;
       if (existing.thinking.isNotEmpty) {
         thinkingBuffer.write(existing.thinking);
       }
@@ -681,6 +691,9 @@ class ChatMessageService extends ChangeNotifier {
 
       if (elapsedMs > 0) {
         buffer.write('<gen_ms>$elapsedMs</gen_ms>');
+      }
+      if (backendTurns > 1) {
+        buffer.write('<turns>$backendTurns</turns>');
       }
 
       if (thinking.isNotEmpty) {
@@ -910,6 +923,7 @@ class ChatMessageService extends ChangeNotifier {
             updateStreamingBubble(isDone: false);
             _setWaitingFirstToken(true);
             currentDepth++;
+            backendTurns++;
             final continuationPrompt = _buildContinuationPrompt(autoFollowups);
             currentStream = _aiService.streamResponse(
               continuationPrompt,
@@ -1055,12 +1069,17 @@ class ChatMessageService extends ChangeNotifier {
     final chat = await _ensureActiveChat(l10n);
     if (chat == null) return;
 
+    final persistedFilePath = kIsWeb
+        ? filePath
+        : (await savePickedFile(filePath, fileName, bytes: fileBytes) ??
+            filePath);
+
     await _addMessageToChat(
       ChatMessage(
         type: MessageType.file,
         text: prompt ?? '',
         fileName: fileName,
-        fileUrl: filePath,
+        fileUrl: persistedFilePath,
         isUserMessage: true,
         timestamp: DateTime.now(),
       ),
@@ -1097,7 +1116,7 @@ class ChatMessageService extends ChangeNotifier {
       );
     } else {
       stream = _aiService.streamFileResponse(
-        filePath: filePath,
+        filePath: persistedFilePath,
         fileBytes: fileBytes,
         fileName: fileName,
         prompt: prompt,

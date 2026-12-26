@@ -58,32 +58,29 @@ class _AuthGateState extends State<AuthGate> {
       });
     }
 
-    _appOpenAdLoader = await AppOpenAdLoader.create(
-      onAdLoaded: (AppOpenAd ad) {
-        debugPrint("[AppOpenAd] Ad loaded successfully.");
-        if (mounted) {
-          setState(() {
-            _appOpenAd = ad;
-            _isAdLoaded = true;
-            _isAdLoading = false;
-          });
-        }
-      },
-      onAdFailedToLoad: (dynamic error) {
-        debugPrint("[AppOpenAd] Failed to load ad: ${error.description}");
-        if (mounted) {
-          setState(() {
-            _isAdLoading = false;
-          });
-        }
-        _appOpenAdLoader?.destroy();
-        _appOpenAdLoader = null;
-      },
-    );
+    _appOpenAdLoader = AppOpenAdLoader();
 
     try {
-      final adRequestConfiguration = AdRequestConfiguration(adUnitId: adUnitId);
-      _appOpenAdLoader!.loadAd(adRequestConfiguration: adRequestConfiguration);
+      final ad = await _appOpenAdLoader!.loadAd(
+        adRequest: AdRequest(adUnitId: adUnitId),
+      );
+      debugPrint("[AppOpenAd] Ad loaded successfully.");
+      if (mounted) {
+        setState(() {
+          _appOpenAd = ad;
+          _isAdLoaded = true;
+          _isAdLoading = false;
+        });
+      }
+    } on AdRequestError catch (error) {
+      debugPrint("[AppOpenAd] Failed to load ad: ${error.description}");
+      if (mounted) {
+        setState(() {
+          _isAdLoading = false;
+        });
+      }
+      _appOpenAdLoader?.destroy();
+      _appOpenAdLoader = null;
     } catch (e) {
       debugPrint("[AppOpenAd] Error starting loadAd: $e");
       if (mounted) {
@@ -91,6 +88,8 @@ class _AuthGateState extends State<AuthGate> {
           _isAdLoading = false;
         });
       }
+      _appOpenAdLoader?.destroy();
+      _appOpenAdLoader = null;
     }
   }
 

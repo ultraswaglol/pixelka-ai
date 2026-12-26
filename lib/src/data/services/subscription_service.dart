@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:ai_chat/src/config/app_config.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'auth_service.dart';
 
@@ -377,52 +377,47 @@ class SubscriptionService extends ChangeNotifier {
     );
 
     try {
-      final adLoader = await RewardedAdLoader.create(
-        onAdLoaded: (RewardedAd ad) {
-          ad.show();
-          ad.setAdEventListener(
-            eventListener: RewardedAdEventListener(
-              onAdDismissed: () {
-                debugPrint("Ad dismissed");
-              },
-              onRewarded: (reward) async {
-                debugPrint("💰 Reward received! Updating backend...");
-                final success = await applyAdReward();
-
-                if (messenger.mounted) {
-                  messenger.showSnackBar(SnackBar(
-                    content:
-                        Text(success ? l10n.rewardReceived : l10n.rewardError),
-                    backgroundColor: success ? Colors.green : Colors.red,
-                  ));
-                }
-              },
-              onAdFailedToShow: (error) {
-                debugPrint("Ad failed to show: ${error.description}");
-                if (messenger.mounted) {
-                  messenger.showSnackBar(const SnackBar(
-                    content: Text("Не удалось показать рекламу."),
-                    backgroundColor: Colors.red,
-                  ));
-                }
-              },
-            ),
-          );
-        },
-        onAdFailedToLoad: (AdRequestError error) {
-          debugPrint("Failed to load ad: ${error.description}");
-          if (messenger.mounted) {
-            messenger.showSnackBar(SnackBar(
-              content:
-                  Text("Не удалось загрузить рекламу: ${error.description}"),
-              backgroundColor: Colors.red,
-            ));
-          }
-        },
+      final adLoader = RewardedAdLoader();
+      final ad = await adLoader.loadAd(
+        adRequest: AdRequest(adUnitId: adUnitId),
       );
+      ad.setAdEventListener(
+        eventListener: RewardedAdEventListener(
+          onAdDismissed: () {
+            debugPrint("Ad dismissed");
+          },
+          onRewarded: (reward) async {
+            debugPrint("💰 Reward received! Updating backend...");
+            final success = await applyAdReward();
 
-      adLoader.loadAd(
-          adRequestConfiguration: AdRequestConfiguration(adUnitId: adUnitId));
+            if (messenger.mounted) {
+              messenger.showSnackBar(SnackBar(
+                content:
+                    Text(success ? l10n.rewardReceived : l10n.rewardError),
+                backgroundColor: success ? Colors.green : Colors.red,
+              ));
+            }
+          },
+          onAdFailedToShow: (error) {
+            debugPrint("Ad failed to show: ${error.description}");
+            if (messenger.mounted) {
+              messenger.showSnackBar(const SnackBar(
+                content: Text("Не удалось показать рекламу."),
+                backgroundColor: Colors.red,
+              ));
+            }
+          },
+        ),
+      );
+      await ad.show();
+    } on AdRequestError catch (error) {
+      debugPrint("Failed to load ad: ${error.description}");
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(
+          content: Text("Не удалось загрузить рекламу: ${error.description}"),
+          backgroundColor: Colors.red,
+        ));
+      }
     } catch (e) {
       debugPrint("Error creating ad loader: $e");
       if (messenger.mounted) {

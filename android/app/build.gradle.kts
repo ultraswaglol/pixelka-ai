@@ -22,18 +22,14 @@ if (keyPropertiesFile.exists()) {
 android {
     // Убедись, что здесь твое пространство имен
     namespace = "com.pixelka.ai"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
         // 👇👇 ДОБАВЛЕНО: Включаем Desugaring (нужно для уведомлений) 👇👇
         isCoreLibraryDesugaringEnabled = true
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     signingConfigs {
@@ -66,6 +62,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 flutter {
     source = "../.."
 }
@@ -75,5 +77,5 @@ dependencies {
     implementation("com.android.installreferrer:installreferrer:2.2")
     
     // 👇👇 ДОБАВЛЕНО: Библиотека для Desugaring (нужно для уведомлений) 👇👇
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

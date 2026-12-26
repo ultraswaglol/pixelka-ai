@@ -32,6 +32,7 @@ String formatGenerationDuration(Duration d) {
 
 String stripThinkingTag(String raw) {
   var result = raw.replaceFirst(RegExp(r'^<gen_ms>\d+</gen_ms>\s*'), '');
+  result = result.replaceFirst(RegExp(r'^<turns>\d+</turns>\s*'), '');
 
   final closedThinkRegex = RegExp(r'^<think>[\s\S]*?</think>\s*');
   if (closedThinkRegex.hasMatch(result)) {
@@ -125,6 +126,7 @@ class TextContent extends StatelessWidget {
     String? thinking;
     bool isThinkingNow = false;
     var rest = raw.replaceFirst(RegExp(r'^<gen_ms>\d+</gen_ms>\s*'), '');
+    rest = rest.replaceFirst(RegExp(r'^<turns>\d+</turns>\s*'), '');
 
     if (rest.startsWith('<think>')) {
       final closeIdx = rest.indexOf('</think>');

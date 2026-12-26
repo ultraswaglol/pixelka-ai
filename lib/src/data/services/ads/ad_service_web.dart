@@ -27,12 +27,12 @@ class JSAdConfig {
   });
 }
 
-class AdRequestConfiguration {
+class AdRequest {
   final String adUnitId;
-  const AdRequestConfiguration({required this.adUnitId});
+  const AdRequest({required this.adUnitId});
 }
 
-class AdRequestError {
+class AdRequestError implements Exception {
   final int code;
   final String description;
   const AdRequestError({this.code = 0, this.description = "Web Error"});
@@ -49,33 +49,20 @@ class ImpressionData {
   const ImpressionData({this.data});
 }
 
-class MobileAds {
+class YandexAds {
   static Future<void> initialize() async {
     debugPrint("🌐 [Web] Yandex Ads (JS Interop): Initialized.");
   }
 }
 
 class RewardedAdLoader {
-  static Future<RewardedAdLoader> create({
-    required Function(RewardedAd) onAdLoaded,
-    required Function(AdRequestError) onAdFailedToLoad,
-  }) async {
-    return RewardedAdLoader(onAdLoaded, onAdFailedToLoad);
-  }
-
-  final Function(RewardedAd) onAdLoaded;
-  final Function(AdRequestError) onAdFailedToLoad;
-
-  RewardedAdLoader(this.onAdLoaded, this.onAdFailedToLoad);
-
-  void loadAd({required AdRequestConfiguration adRequestConfiguration}) {
-    debugPrint(
-        "🌐 [Web] Loading Rewarded Ad ID: ${adRequestConfiguration.adUnitId}");
-    final ad = RewardedAd(adUnitId: adRequestConfiguration.adUnitId);
-    onAdLoaded(ad);
+  Future<RewardedAd> loadAd({required AdRequest adRequest}) async {
+    debugPrint("🌐 [Web] Loading Rewarded Ad ID: ${adRequest.adUnitId}");
+    return RewardedAd(adUnitId: adRequest.adUnitId);
   }
 
   void cancelLoading() {}
+  void destroy() {}
 }
 
 class RewardedAd {
@@ -84,7 +71,8 @@ class RewardedAd {
 
   RewardedAd({required this.adUnitId});
 
-  void setAdEventListener({required RewardedAdEventListener eventListener}) {
+  Future<void> setAdEventListener(
+      {required RewardedAdEventListener eventListener}) async {
     _eventListener = eventListener;
   }
 
@@ -136,26 +124,13 @@ class RewardedAdEventListener {
 }
 
 class InterstitialAdLoader {
-  static Future<InterstitialAdLoader> create({
-    required Function(InterstitialAd) onAdLoaded,
-    required Function(AdRequestError) onAdFailedToLoad,
-  }) async {
-    return InterstitialAdLoader(onAdLoaded, onAdFailedToLoad);
-  }
-
-  final Function(InterstitialAd) onAdLoaded;
-  final Function(AdRequestError) onAdFailedToLoad;
-
-  InterstitialAdLoader(this.onAdLoaded, this.onAdFailedToLoad);
-
-  void loadAd({required AdRequestConfiguration adRequestConfiguration}) {
-    debugPrint(
-        "🌐 [Web] Loading Interstitial Ad ID: ${adRequestConfiguration.adUnitId}");
-    final ad = InterstitialAd(adUnitId: adRequestConfiguration.adUnitId);
-    onAdLoaded(ad);
+  Future<InterstitialAd> loadAd({required AdRequest adRequest}) async {
+    debugPrint("🌐 [Web] Loading Interstitial Ad ID: ${adRequest.adUnitId}");
+    return InterstitialAd(adUnitId: adRequest.adUnitId);
   }
 
   void cancelLoading() {}
+  void destroy() {}
 }
 
 class InterstitialAd {
@@ -164,8 +139,8 @@ class InterstitialAd {
 
   InterstitialAd({required this.adUnitId});
 
-  void setAdEventListener(
-      {required InterstitialAdEventListener eventListener}) {
+  Future<void> setAdEventListener(
+      {required InterstitialAdEventListener eventListener}) async {
     _eventListener = eventListener;
   }
 
@@ -204,25 +179,13 @@ class InterstitialAdEventListener {
 }
 
 class AppOpenAdLoader {
-  static Future<AppOpenAdLoader> create({
-    required Function(AppOpenAd) onAdLoaded,
-    required Function(AdRequestError) onAdFailedToLoad,
-  }) async {
-    return AppOpenAdLoader(onAdLoaded, onAdFailedToLoad);
-  }
-
-  final Function(AppOpenAd) onAdLoaded;
-  final Function(AdRequestError) onAdFailedToLoad;
-
-  AppOpenAdLoader(this.onAdLoaded, this.onAdFailedToLoad);
-
-  void loadAd({required AdRequestConfiguration adRequestConfiguration}) {
+  Future<AppOpenAd> loadAd({required AdRequest adRequest}) async {
     debugPrint(
-        "🌐 [Web] Loading AppOpenAd (Fullscreen) ID: ${adRequestConfiguration.adUnitId}");
-    final ad = AppOpenAd(adUnitId: adRequestConfiguration.adUnitId);
-    onAdLoaded(ad);
+        "🌐 [Web] Loading AppOpenAd (Fullscreen) ID: ${adRequest.adUnitId}");
+    return AppOpenAd(adUnitId: adRequest.adUnitId);
   }
 
+  void cancelLoading() {}
   void destroy() {}
 }
 
@@ -232,7 +195,8 @@ class AppOpenAd {
 
   AppOpenAd({required this.adUnitId});
 
-  void setAdEventListener({required AppOpenAdEventListener eventListener}) {
+  Future<void> setAdEventListener(
+      {required AppOpenAdEventListener eventListener}) async {
     _eventListener = eventListener;
   }
 
@@ -293,8 +257,4 @@ class BannerAdSize {
 class _BannerAdSizeInline {
   const _BannerAdSizeInline();
   dynamic call({required int width, required int maxHeight}) {}
-}
-
-class AdRequest {
-  const AdRequest();
 }

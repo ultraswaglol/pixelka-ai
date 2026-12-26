@@ -1,6 +1,6 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
+import 'package:ai_chat/src/agent/client_tool_registry.dart';
 import 'package:ai_chat/src/models/chat_message.dart';
-import 'package:ai_chat/src/pages/web_view_page.dart';
 import 'package:ai_chat/src/utils/launcher_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,13 +15,12 @@ class FileContent extends StatelessWidget {
     required this.onBubbleColor,
   });
 
-  bool get _isMobile =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   IconData _resolveFileIcon(String fileName) {
     final lower = fileName.toLowerCase();
+    if (lower.endsWith('.zip')) return Icons.folder_zip_outlined;
     if (lower.endsWith('.pdf')) return Icons.picture_as_pdf_outlined;
     if (lower.endsWith('.xlsx') ||
         lower.endsWith('.xls') ||
@@ -53,35 +52,42 @@ class FileContent extends StatelessWidget {
     final fileUrl = message.fileUrl;
     final isRemoteUrl = fileUrl != null &&
         (fileUrl.startsWith('http://') || fileUrl.startsWith('https://'));
+    final isLocalSaveable =
+        !isRemoteUrl && _isAndroid && fileUrl != null && fileUrl.isNotEmpty;
     final promptText = message.text.trim();
 
     final fileIcon = _resolveFileIcon(fileName);
 
-    void openRemoteFile() {
+    void openOrSaveFile() async {
       final scaffoldMessenger = ScaffoldMessenger.of(context);
-      if (!isRemoteUrl) {
+      if (isRemoteUrl) {
+        // Внешний браузер корректно обрабатывает Content-Disposition: attachment на Android
+        await launchUrlHelper(context, fileUrl);
+        return;
+      }
+      if (isLocalSaveable) {
+        final res = await ClientToolRegistry.saveLocalFileToDownloads(
+          fileUrl,
+          fileName: fileName,
+        );
+        if (!context.mounted) return;
         scaffoldMessenger.showSnackBar(
           SnackBar(
-            content: Text(l10n.errorLinkEmpty),
-            backgroundColor: theme.colorScheme.error,
+            content: Text(res.message),
+            backgroundColor: res.ok ? Colors.green : theme.colorScheme.error,
           ),
         );
         return;
       }
-      if (_isMobile) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => WebViewPage(
-              url: fileUrl,
-              title: fileName,
-            ),
-          ),
-        );
-      } else {
-        launchUrlHelper(context, fileUrl);
-      }
+      scaffoldMessenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.errorLinkEmpty),
+          backgroundColor: theme.colorScheme.error,
+        ),
+      );
     }
+
+    final isActionable = isRemoteUrl || isLocalSaveable;
 
     final fileTile = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -106,7 +112,7 @@ class FileContent extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (isRemoteUrl) ...[
+          if (isActionable) ...[
             const SizedBox(width: 6),
             IconButton(
               icon: Icon(
@@ -114,8 +120,8 @@ class FileContent extends StatelessWidget {
                 size: 20,
                 color: theme.colorScheme.primary,
               ),
-              tooltip: l10n.openFile,
-              onPressed: openRemoteFile,
+              tooltip: isLocalSaveable ? 'Сохранить в Загрузки' : l10n.openFile,
+              onPressed: openOrSaveFile,
               visualDensity: VisualDensity.compact,
             ),
           ],
@@ -127,9 +133,9 @@ class FileContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        isRemoteUrl
+        isActionable
             ? InkWell(
-                onTap: openRemoteFile,
+                onTap: openOrSaveFile,
                 borderRadius: BorderRadius.circular(10),
                 child: fileTile,
               )

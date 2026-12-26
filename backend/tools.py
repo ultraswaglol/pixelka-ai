@@ -1,13 +1,16 @@
 import ast
 import asyncio
+import ipaddress
 import math
 import operator
 import os
 import re
+import socket
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -726,11 +729,38 @@ def _search_web_sync(query: str, max_results: int = 5) -> list[dict[str, str]]:
     return items
 
 
+def _validate_public_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("URL должен начинаться с http:// или https://")
+
+    hostname = parsed.hostname.strip().lower()
+    if hostname in {"localhost", "localhost.localdomain"} or hostname.endswith(".local"):
+        raise ValueError("Доступ к локальным адресам запрещён.")
+
+    try:
+        infos = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+    except socket.gaierror as exc:
+        raise ValueError(f"Не удалось разрешить хост '{hostname}': {exc}")
+
+    for info in infos:
+        ip_str = info[4][0]
+        ip_obj = ipaddress.ip_address(ip_str)
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_reserved
+            or ip_obj.is_multicast
+            or ip_obj.is_unspecified
+        ):
+            raise ValueError(f"Доступ к внутреннему/приватному адресу ({ip_str}) запрещён.")
+
+
 async def _fetch_url_text(url: str) -> dict[str, Any]:
     from bs4 import BeautifulSoup
 
-    if not url.startswith(("http://", "https://")):
-        raise ValueError("URL должен начинаться с http:// или https://")
+    await asyncio.to_thread(_validate_public_url, url)
 
     headers = {
         "User-Agent": (
@@ -738,10 +768,18 @@ async def _fetch_url_text(url: str) -> dict[str, Any]:
             "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
         )
     }
+    current_url = url
     async with httpx.AsyncClient(
-        timeout=15.0, follow_redirects=True, headers=headers
+        timeout=15.0, follow_redirects=False, headers=headers
     ) as client:
-        resp = await client.get(url)
+        for _ in range(5):
+            resp = await client.get(current_url)
+            if resp.status_code in {301, 302, 303, 307, 308} and resp.headers.get("location"):
+                next_url = urljoin(current_url, resp.headers["location"])
+                await asyncio.to_thread(_validate_public_url, next_url)
+                current_url = next_url
+                continue
+            break
         resp.raise_for_status()
         content_type = (resp.headers.get("content-type") or "").lower()
         if "text/html" in content_type or "<html" in resp.text[:500].lower():

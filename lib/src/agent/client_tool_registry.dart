@@ -29,6 +29,41 @@ class ClientToolRegistry {
   static bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  static Future<ClientActionResult> saveLocalFileToDownloads(
+    String path, {
+    String? fileName,
+  }) async {
+    if (!_isAndroid) {
+      return const ClientActionResult(
+        ok: false,
+        message: 'Сохранение в Загрузки через MediaStore доступно на Android',
+      );
+    }
+    try {
+      final raw = await _channel.invokeMethod<dynamic>('save_local_file', {
+        'path': path,
+        if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
+      });
+      if (raw is Map) {
+        final ok = raw['ok'] != false;
+        final msg = raw['message']?.toString() ??
+            (ok ? 'Файл сохранён в Загрузки' : 'Не удалось сохранить файл');
+        return ClientActionResult(ok: ok, message: msg);
+      }
+      return const ClientActionResult(
+        ok: true,
+        message: 'Файл сохранён в Загрузки',
+      );
+    } on PlatformException catch (e) {
+      return ClientActionResult(
+        ok: false,
+        message: e.message ?? 'Ошибка Android: ${e.code}',
+      );
+    } catch (e) {
+      return ClientActionResult(ok: false, message: 'Ошибка сохранения: $e');
+    }
+  }
+
   static Future<ClientActionResult> execute(ClientActionItem item) async {
     final action = item.action;
     final params = item.params;

@@ -58,6 +58,55 @@ Future<String?> saveImageFile(String sourcePath, {Uint8List? bytes}) async {
   }
 }
 
+Future<String?> savePickedFile(
+  String? sourcePath,
+  String fileName, {
+  Uint8List? bytes,
+}) async {
+  try {
+    final appDir = await getApplicationDocumentsDirectory();
+    final filesDir = Directory(p.join(appDir.path, 'files'));
+    if (!await filesDir.exists()) {
+      await filesDir.create(recursive: true);
+    }
+
+    if (sourcePath != null &&
+        sourcePath.isNotEmpty &&
+        !sourcePath.startsWith('content://') &&
+        p.isWithin(filesDir.path, sourcePath) &&
+        await File(sourcePath).exists()) {
+      return sourcePath;
+    }
+
+    final rawName = p.basename(fileName.trim().isNotEmpty ? fileName : 'file');
+    final safeName = rawName.replaceAll(RegExp(r'[^A-Za-zА-Яа-яЁё0-9._-]'), '_');
+    final targetPath = p.join(
+      filesDir.path,
+      '${DateTime.now().millisecondsSinceEpoch}_$safeName',
+    );
+
+    if (sourcePath != null &&
+        sourcePath.isNotEmpty &&
+        !sourcePath.startsWith('content://')) {
+      final src = File(sourcePath);
+      if (await src.exists()) {
+        await src.copy(targetPath);
+        return targetPath;
+      }
+    }
+
+    if (bytes != null && bytes.isNotEmpty) {
+      await File(targetPath).writeAsBytes(bytes, flush: true);
+      return targetPath;
+    }
+
+    return null;
+  } catch (e) {
+    debugPrint('Error saving picked file locally: $e');
+    return null;
+  }
+}
+
 Future<void> deleteLocalFile(String path) async {
   try {
     if (path.isEmpty) return;

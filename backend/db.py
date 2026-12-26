@@ -17,12 +17,12 @@ class ChatDatabase:
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
         return conn
 
     def _init_db(self) -> None:
         with closing(self._connect()) as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
             with conn:
                 conn.execute(
                     """

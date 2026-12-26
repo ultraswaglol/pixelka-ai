@@ -45,6 +45,26 @@ class _AudioContentState extends State<AudioContent> {
   }
 
   @override
+  void didUpdateWidget(covariant AudioContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message.audioPath != widget.message.audioPath) {
+      _errorText = null;
+      if (_isLinuxDesktop) {
+        _desktopPlayer?.stop();
+        _isDesktopPlaying = false;
+      } else {
+        _audioPlayer?.dispose();
+        _audioPlayer = null;
+        _isPlayerInitialized = false;
+        if (widget.message.audioPath != null &&
+            widget.message.audioPath!.isNotEmpty) {
+          _initMobilePlayer();
+        }
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _audioPlayer?.dispose();
     _audioPlayer = null;

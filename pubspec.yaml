@@ -44,7 +44,7 @@ dependencies:
   gal: ^2.3.3
 
   # Ads, Analytics & Notifications
-  yandex_mobileads: ^7.18.0
+  yandex_mobileads: ^8.8.0
   appmetrica_plugin: ^5.0.0
   flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2

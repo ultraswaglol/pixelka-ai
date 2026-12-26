@@ -149,50 +149,76 @@ Future<DartToolResult> manageLocalFiles({
 
   final entries = <({String name, String path, int size, DateTime modified, bool isDir})>[];
   int scanned = 0;
+  int skippedDirs = 0;
   bool hitLimit = false;
+  bool rootAccessDenied = false;
+  String? rootErrorMsg;
 
-  try {
-    final recursive = normMode == 'find_large' || normMode == 'search';
-    await for (final entity in dir.list(recursive: recursive, followLinks: false)) {
-      scanned++;
-      if (scanned > _maxScanEntries) {
-        hitLimit = true;
-        break;
-      }
-      final name = p.basename(entity.path);
-      if (name.startsWith('.')) continue;
+  final recursive = normMode == 'find_large' || normMode == 'search';
+  final queue = <Directory>[dir];
 
-      if (entity is File) {
-        if (normMode == 'search' && cleanQuery.isNotEmpty) {
-          if (!name.toLowerCase().contains(cleanQuery)) continue;
+  while (queue.isNotEmpty && !hitLimit) {
+    final currentDir = queue.removeAt(0);
+    final isRoot = currentDir.path == dir.path;
+    try {
+      await for (final entity in currentDir.list(recursive: false, followLinks: false)) {
+        scanned++;
+        if (scanned > _maxScanEntries) {
+          hitLimit = true;
+          break;
         }
-        try {
-          final stat = await entity.stat();
-          entries.add((
-            name: name,
-            path: entity.path,
-            size: stat.size,
-            modified: stat.modified,
-            isDir: false,
-          ));
-        } catch (_) {}
-      } else if (entity is Directory && normMode == 'list') {
-        try {
-          final stat = await entity.stat();
-          entries.add((
-            name: '$name/',
-            path: entity.path,
-            size: 0,
-            modified: stat.modified,
-            isDir: true,
-          ));
-        } catch (_) {}
+        final name = p.basename(entity.path);
+        if (name.startsWith('.')) continue;
+
+        if (entity is File) {
+          if (normMode == 'search' && cleanQuery.isNotEmpty) {
+            if (!name.toLowerCase().contains(cleanQuery)) continue;
+          }
+          try {
+            final stat = await entity.stat();
+            entries.add((
+              name: name,
+              path: entity.path,
+              size: stat.size,
+              modified: stat.modified,
+              isDir: false,
+            ));
+          } catch (_) {}
+        } else if (entity is Directory) {
+          if (recursive) {
+            queue.add(entity);
+          } else if (normMode == 'list') {
+            try {
+              final stat = await entity.stat();
+              entries.add((
+                name: '$name/',
+                path: entity.path,
+                size: 0,
+                modified: stat.modified,
+                isDir: true,
+              ));
+            } catch (_) {}
+          }
+        }
+      }
+    } on FileSystemException catch (e) {
+      if (isRoot) {
+        rootAccessDenied = true;
+        rootErrorMsg = e.message;
+        break;
+      } else {
+        skippedDirs++;
       }
     }
-  } on FileSystemException catch (e) {
+  }
+
+  if (rootAccessDenied) {
+    final androidHint = Platform.isAndroid
+        ? ' На Android 11+ доступ к общим системным папкам ограничен Scoped Storage (папка «outputs» приложения доступна всегда).'
+        : '';
     return DartToolResult(
       ok: false,
-      message: 'Нет доступа к папке «${dir.path}»: ${e.message}',
+      message: 'Нет доступа к папке «${dir.path}»: ${rootErrorMsg ?? 'отказано'}.$androidHint',
     );
   }
 
@@ -204,10 +230,14 @@ Future<DartToolResult> manageLocalFiles({
 
   final shown = entries.take(maxItems).toList();
   if (shown.isEmpty) {
+    final androidNote = Platform.isAndroid &&
+            !p.isWithin((await getApplicationDocumentsDirectory()).path, dir.path)
+        ? '\nПримечание: на Android 11+ приложение видит в общих папках только свои файлы (Scoped Storage). Проверьте папку «outputs» или прикрепите файл в чат.'
+        : '';
     return DartToolResult(
       ok: true,
       message: 'Файлы не найдены (${p.basename(dir.path)})',
-      output: 'Папка: ${dir.path}\nПодходящих файлов не найдено.',
+      output: 'Папка: ${dir.path}\nПодходящих файлов не найдено.$androidNote',
     );
   }
 
@@ -224,6 +254,9 @@ Future<DartToolResult> manageLocalFiles({
   }
   if (entries.length > shown.length) {
     lines.add('... показано ${shown.length} из ${entries.length}');
+  }
+  if (skippedDirs > 0) {
+    lines.add('(пропущено защищённых подпапок: $skippedDirs)');
   }
   if (hitLimit) {
     lines.add('(просканированы первые $_maxScanEntries объектов)');

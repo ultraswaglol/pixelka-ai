@@ -1,6 +1,7 @@
 package com.pixelka.ai
 
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -13,14 +14,18 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.GeneratedPluginRegistrant
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.text.SimpleDateFormat
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -46,6 +51,7 @@ class MainActivity : FlutterFragmentActivity() {
                         "draft_sms" -> handleDraftSms(args)
                         "open_url" -> handleOpenUrl(args)
                         "toggle_flashlight" -> handleToggleFlashlight(args)
+                        "save_local_file" -> handleSaveLocalFile(args)
                         else -> mapOf("ok" to false, "message" to "Неизвестное действие: ${call.method}")
                     }
                     result.success(response)
@@ -215,6 +221,54 @@ class MainActivity : FlutterFragmentActivity() {
         return mapOf("ok" to true, "message" to msg)
     }
 
+    private fun handleSaveLocalFile(args: Map<*, *>): Map<String, Any> {
+        val path = (args["path"] as? String)?.trim().orEmpty()
+        if (path.isEmpty()) return mapOf("ok" to false, "message" to "Пустой путь к файлу")
+        val srcFile = File(path)
+        if (!srcFile.exists() || !srcFile.isFile) {
+            return mapOf("ok" to false, "message" to "Файл не найден на устройстве")
+        }
+
+        val displayName = (args["fileName"] as? String)?.trim().orEmpty().ifEmpty { srcFile.name }
+        val ext = srcFile.extension.lowercase(Locale.US)
+        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+            ?: "application/octet-stream"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Pixelka")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: return mapOf("ok" to false, "message" to "Не удалось создать файл в Загрузках")
+
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    srcFile.inputStream().use { input -> input.copyTo(out) }
+                } ?: throw IllegalStateException("Не удалось открыть поток записи")
+
+                val doneValues = ContentValues().apply {
+                    put(MediaStore.Downloads.IS_PENDING, 0)
+                }
+                resolver.update(uri, doneValues, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            return mapOf("ok" to true, "message" to "Сохранено в Загрузки/Pixelka/$displayName")
+        } else {
+            @Suppress("DEPRECATION")
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val targetDir = File(downloadsDir, "Pixelka").apply { mkdirs() }
+            val targetFile = File(targetDir, displayName)
+            srcFile.copyTo(targetFile, overwrite = true)
+            return mapOf("ok" to true, "message" to "Сохранено в Загрузки/Pixelka/$displayName")
+        }
+    }
+
     private fun parseIsoToMillis(iso: String): Long? {
         if (iso.isEmpty()) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -223,8 +277,11 @@ class MainActivity : FlutterFragmentActivity() {
                 ?: runCatching {
                     LocalDateTime.parse(iso).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 }.getOrNull()
+                ?: runCatching {
+                    LocalDate.parse(iso).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                }.getOrNull()
         }
-        val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm")
+        val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd")
         for (pattern in patterns) {
             val parsed = runCatching {
                 SimpleDateFormat(pattern, Locale.US).parse(iso)?.time

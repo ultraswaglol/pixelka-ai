@@ -64,6 +64,7 @@ async def run_agent_stream(
     platform_tools = get_tools_for_platform(platform) if enable_tools else []
     tools_active = bool(platform_tools)
     emitted_any_delta = False
+    had_error = False
 
     try:
         async with httpx.AsyncClient(timeout=180.0) as client:
@@ -246,13 +247,15 @@ async def run_agent_stream(
                     )
 
     except httpx.ConnectError:
+        had_error = True
         msg = f"Не удалось подключиться к локальной LLM по адресу {llm_base_url}."
         yield _sse({"type": "error", "error": msg})
     except Exception as exc:
+        had_error = True
         traceback.print_exc()
         yield _sse({"type": "error", "error": str(exc)})
     finally:
         full_reply = "".join(final_reply_parts).strip()
-        if full_reply:
+        if full_reply and not had_error:
             db.save_turn(user_id, chat_id, history_user_text, full_reply)
         yield "data: [DONE]\n\n"
