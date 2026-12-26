@@ -875,6 +875,7 @@ async def _run_cloud_loop(
 def _schedule_router_log(db: Any, **kwargs: Any) -> None:
     if not hasattr(db, "log_router_decision"):
         return
+    import asyncio
 
     async def _write() -> None:
         try:
