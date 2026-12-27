@@ -1,5 +1,6 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/data/services/settings_service.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -84,85 +85,84 @@ class SettingsCard extends StatelessWidget {
             title: l10n.settings,
           ),
           const SizedBox(height: 16),
-                Consumer<SettingsService>(
-                  builder: (context, settings, child) {
-                    if (settings.isLoading) {
-                      return const SizedBox(
-                          height: 50,
-                          child: Center(
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2)));
-                    }
-                    return _ThemeSelector(
-                      currentTheme: settings.themeMode,
-                      onChanged: settings.setThemeMode,
-                    );
-                  },
-                ),
-                const Divider(height: 24),
-                Consumer<SettingsService>(
-                  builder: (context, settings, child) {
-                    if (settings.isLoading) return const SizedBox.shrink();
-                    return _LanguageSelector(
-                      currentLocale: settings.locale,
-                      onChanged: settings.setLocale,
-                    );
-                  },
-                ),
-                const Divider(height: 24),
-                Consumer<SettingsService>(
-                  builder: (context, settings, child) {
-                    if (settings.isLoading) return const SizedBox.shrink();
-                    return _ChatLayoutStyleSelector(
-                      currentLayoutStyle: settings.chatLayoutStyle,
-                      onChanged: settings.setChatLayoutStyle,
-                    );
-                  },
-                ),
-                const Divider(height: 24),
-                Consumer<SettingsService>(
-                  builder: (context, settings, child) {
-                    if (settings.isLoading) return const SizedBox.shrink();
-                    return _SettingsSwitchTile(
-                      title: l10n.voiceResponses,
-                      subtitle: l10n.voiceResponsesSubtitle,
-                      value: settings.responseMode == ResponseMode.voice,
-                      onChanged: (value) {
-                        settings.setResponseMode(
-                            value ? ResponseMode.voice : ResponseMode.text);
-                      },
-                    );
-                  },
-                ),
-                const Divider(height: 24),
-                Consumer<SettingsService>(
-                  builder: (context, settings, child) {
-                    if (settings.isLoading) return const SizedBox.shrink();
-                    return _SettingsSwitchTile(
-                      title: 'Режим размышлений',
-                      subtitle:
-                          'Модель сначала продумывает ответ. Полезно для сложных задач, но отвечает дольше.',
-                      value: settings.thinkingModeEnabled,
-                      onChanged: settings.setThinkingMode,
-                    );
-                  },
-                ),
-                const Divider(height: 24),
-                Consumer<SettingsService>(
-                  builder: (context, settings, child) {
-                    if (settings.isLoading) return const SizedBox.shrink();
-                    return _SettingsSwitchTile(
-                      title: 'Автовыполнение действий',
-                      subtitle:
-                          'Агент запускает действия на устройстве и команды сразу, без кнопки подтверждения.',
-                      value: settings.autoExecuteActions,
-                      onChanged: (value) =>
-                          _handleAutoExecuteToggle(context, settings, value),
-                    );
-                  },
-                ),
-              ],
-            ),
+          Consumer<SettingsService>(
+            builder: (context, settings, child) {
+              if (settings.isLoading) {
+                return const SizedBox(
+                    height: 50,
+                    child: Center(
+                        child: CircularProgressIndicator(strokeWidth: 2)));
+              }
+              return _ThemeSelector(
+                currentTheme: settings.themeMode,
+                onChanged: settings.setThemeMode,
+              );
+            },
+          ),
+          const Divider(height: 24),
+          Consumer<SettingsService>(
+            builder: (context, settings, child) {
+              if (settings.isLoading) return const SizedBox.shrink();
+              return _LanguageSelector(
+                currentLocale: settings.locale,
+                onChanged: settings.setLocale,
+              );
+            },
+          ),
+          const Divider(height: 24),
+          Consumer<SettingsService>(
+            builder: (context, settings, child) {
+              if (settings.isLoading) return const SizedBox.shrink();
+              return _ChatLayoutStyleSelector(
+                currentLayoutStyle: settings.chatLayoutStyle,
+                onChanged: settings.setChatLayoutStyle,
+              );
+            },
+          ),
+          const Divider(height: 24),
+          Consumer<SettingsService>(
+            builder: (context, settings, child) {
+              if (settings.isLoading) return const SizedBox.shrink();
+              return _SettingsSwitchTile(
+                title: l10n.voiceResponses,
+                subtitle: l10n.voiceResponsesSubtitle,
+                value: settings.responseMode == ResponseMode.voice,
+                onChanged: (value) {
+                  settings.setResponseMode(
+                      value ? ResponseMode.voice : ResponseMode.text);
+                },
+              );
+            },
+          ),
+          const Divider(height: 24),
+          Consumer<SettingsService>(
+            builder: (context, settings, child) {
+              if (settings.isLoading) return const SizedBox.shrink();
+              return _SettingsSwitchTile(
+                title: 'Режим размышлений',
+                subtitle:
+                    'Модель сначала продумывает ответ. Полезно для сложных задач, но отвечает дольше.',
+                value: settings.thinkingModeEnabled,
+                onChanged: settings.setThinkingMode,
+              );
+            },
+          ),
+          const Divider(height: 24),
+          Consumer<SettingsService>(
+            builder: (context, settings, child) {
+              if (settings.isLoading) return const SizedBox.shrink();
+              return _SettingsSwitchTile(
+                title: 'Автовыполнение действий',
+                subtitle:
+                    'Агент запускает действия на устройстве и команды сразу, без кнопки подтверждения.',
+                value: settings.autoExecuteActions,
+                onChanged: (value) =>
+                    _handleAutoExecuteToggle(context, settings, value),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -184,7 +184,10 @@ class _SettingsSwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SwitchListTile(
-      title: Text(title, style: theme.textTheme.bodyLarge),
+      title: Text(
+        title,
+        style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+      ),
       subtitle: Text(
         subtitle,
         style: theme.textTheme.bodySmall
@@ -193,6 +196,149 @@ class _SettingsSwitchTile extends StatelessWidget {
       value: value,
       onChanged: onChanged,
       contentPadding: EdgeInsets.zero,
+    );
+  }
+}
+
+class _SegmentOption<T> {
+  final T value;
+  final IconData icon;
+  final String label;
+
+  const _SegmentOption({
+    required this.value,
+    required this.icon,
+    required this.label,
+  });
+}
+
+class _ObsidianSegmentedControl<T> extends StatelessWidget {
+  final List<_SegmentOption<T>> options;
+  final T selectedValue;
+  final ValueChanged<T> onChanged;
+  final bool vertical;
+
+  const _ObsidianSegmentedControl({
+    required this.options,
+    required this.selectedValue,
+    required this.onChanged,
+    this.vertical = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final containerBg = isDark ? Colors.black : const Color(0xFFF4F4F9);
+    final containerBorder =
+        isDark ? const Color(0x29FFFFFF) : const Color(0x1A18182A);
+    final inactiveColor =
+        isDark ? const Color(0xFF9E9EAE) : const Color(0xFF5C5C70);
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: containerBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: containerBorder, width: isDark ? 0.85 : 1.0),
+      ),
+      child: Row(
+        children: options.map((option) {
+          final isSelected = option.value == selectedValue;
+          final fgColor = isSelected ? Colors.white : inactiveColor;
+
+          return Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(option.value),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 170),
+                curve: Curves.easeOut,
+                padding: EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: vertical ? 7 : 8,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  gradient: isSelected
+                      ? LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: isDark
+                              ? const [
+                                  ObsidianColors.primaryGradTop,
+                                  ObsidianColors.primaryGradBottom,
+                                ]
+                              : const [
+                                  ObsidianColors.primaryGradTop,
+                                  ObsidianColors.primaryDeep,
+                                ],
+                        )
+                      : null,
+                  border: isSelected
+                      ? Border.all(
+                          color: Colors.white.withAlpha(isDark ? 65 : 40),
+                          width: 0.6,
+                        )
+                      : null,
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: ObsidianColors.primary
+                                .withAlpha(isDark ? 55 : 70),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: vertical
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(option.icon, size: 16.5, color: fgColor),
+                          const SizedBox(height: 3),
+                          Text(
+                            option.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.15,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: fgColor,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(option.icon, size: 16, color: fgColor),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              option.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.15,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: fgColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 }
@@ -208,51 +354,38 @@ class _ThemeSelector extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    Widget buildSegmentLabel(IconData icon, String label) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 20),
-            const SizedBox(height: 4),
-            Text(label, maxLines: 1),
-          ],
-        ),
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.theme, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 12),
-        SegmentedButton<ThemeMode>(
-          segments: [
-            ButtonSegment<ThemeMode>(
+        Text(
+          l10n.theme,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+          ),
+        ),
+        const SizedBox(height: 9),
+        _ObsidianSegmentedControl<ThemeMode>(
+          selectedValue: currentTheme,
+          onChanged: onChanged,
+          options: [
+            _SegmentOption(
               value: ThemeMode.system,
-              label: buildSegmentLabel(
-                  Icons.brightness_auto_outlined, l10n.themeSystem),
+              icon: Icons.brightness_auto_outlined,
+              label: l10n.themeSystem,
             ),
-            ButtonSegment<ThemeMode>(
+            _SegmentOption(
               value: ThemeMode.light,
-              label:
-                  buildSegmentLabel(Icons.light_mode_outlined, l10n.themeLight),
+              icon: Icons.light_mode_outlined,
+              label: l10n.themeLight,
             ),
-            ButtonSegment<ThemeMode>(
+            _SegmentOption(
               value: ThemeMode.dark,
-              label:
-                  buildSegmentLabel(Icons.dark_mode_outlined, l10n.themeDark),
+              icon: Icons.dark_mode_outlined,
+              label: l10n.themeDark,
             ),
           ],
-          selected: {currentTheme},
-          onSelectionChanged: (selection) => onChanged(selection.first),
-          style: SegmentedButton.styleFrom(
-            selectedForegroundColor: theme.colorScheme.onPrimary,
-            selectedBackgroundColor: theme.colorScheme.primary,
-            foregroundColor: theme.colorScheme.onSurfaceVariant,
-          ),
-          showSelectedIcon: false,
         ),
       ],
     );
@@ -269,6 +402,7 @@ class _LanguageSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final supportedLocales = {
       null: l10n.languageSystem,
       const Locale('en'): l10n.languageEnglish,
@@ -278,10 +412,18 @@ class _LanguageSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.language, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 12),
+        Text(
+          l10n.language,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+          ),
+        ),
+        const SizedBox(height: 9),
         DropdownButtonFormField<Locale?>(
           initialValue: currentLocale,
+          dropdownColor: isDark ? const Color(0xFF0A0A0F) : Colors.white,
           items: supportedLocales.entries.map((entry) {
             return DropdownMenuItem<Locale?>(
               value: entry.key,
@@ -290,22 +432,29 @@ class _LanguageSelector extends StatelessWidget {
           }).toList(),
           onChanged: onChanged,
           decoration: InputDecoration(
-            border: InputBorder.none,
             filled: true,
-            fillColor: theme.colorScheme.surfaceContainerHighest,
+            fillColor: isDark ? Colors.black : const Color(0xFFFAFBFD),
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+              borderRadius: BorderRadius.circular(13),
+              borderSide: BorderSide(
+                color: isDark
+                    ? const Color(0x26FFFFFF)
+                    : const Color(0x1C18182A),
+              ),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide:
-                  BorderSide(color: theme.colorScheme.primary, width: 1.5),
+              borderRadius: BorderRadius.circular(13),
+              borderSide: BorderSide(
+                color: isDark
+                    ? ObsidianColors.lavender
+                    : ObsidianColors.primary,
+                width: 1.4,
+              ),
             ),
           ),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
         ),
       ],
     );
@@ -327,29 +476,31 @@ class _ChatLayoutStyleSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.chatStyle, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 12),
-        SegmentedButton<ChatLayoutStyle>(
-          segments: [
-            ButtonSegment<ChatLayoutStyle>(
+        Text(
+          l10n.chatStyle,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+          ),
+        ),
+        const SizedBox(height: 9),
+        _ObsidianSegmentedControl<ChatLayoutStyle>(
+          selectedValue: currentLayoutStyle,
+          onChanged: onChanged,
+          vertical: false,
+          options: [
+            _SegmentOption(
               value: ChatLayoutStyle.messenger,
-              label: Text(l10n.chatStyleMessenger),
-              icon: const Icon(Icons.chat_bubble_outline),
+              icon: Icons.chat_bubble_outline,
+              label: l10n.chatStyleMessenger,
             ),
-            ButtonSegment<ChatLayoutStyle>(
+            _SegmentOption(
               value: ChatLayoutStyle.fullWidth,
-              label: Text(l10n.chatStyleCards),
-              icon: const Icon(Icons.view_agenda_outlined),
+              icon: Icons.view_agenda_outlined,
+              label: l10n.chatStyleCards,
             ),
           ],
-          selected: {currentLayoutStyle},
-          onSelectionChanged: (selection) => onChanged(selection.first),
-          style: SegmentedButton.styleFrom(
-            selectedForegroundColor: theme.colorScheme.onPrimary,
-            selectedBackgroundColor: theme.colorScheme.primary,
-            foregroundColor: theme.colorScheme.onSurfaceVariant,
-          ),
-          showSelectedIcon: false,
         ),
       ],
     );

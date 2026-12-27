@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:ai_chat/src/config/app_config.dart';
 import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/auth_service.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -419,17 +420,41 @@ class _MemoryCardState extends State<MemoryCard> {
                 else
                   Column(
                     children: _memories.map((entry) {
+                      final isDark = theme.brightness == Brightness.dark;
                       final catLabel =
                           _categoryLabels[entry.category] ?? entry.category;
+                      final catColor = switch (entry.category) {
+                        'preference' => isDark
+                            ? ObsidianColors.lavender
+                            : ObsidianColors.primaryDeep,
+                        'personal' => isDark
+                            ? ObsidianColors.emeraldDark
+                            : ObsidianColors.emeraldLight,
+                        'work' => isDark
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF0284C7),
+                        'note' => isDark
+                            ? ObsidianColors.tealDark
+                            : ObsidianColors.tealLight,
+                        _ => theme.colorScheme.onSurfaceVariant,
+                      };
+
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
-                          vertical: 8,
+                          vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(10),
+                          color: isDark
+                              ? Colors.black
+                              : const Color(0xFFFAFBFD),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0x24FFFFFF)
+                                : const Color(0x1A18182A),
+                          ),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -455,9 +480,9 @@ class _MemoryCardState extends State<MemoryCard> {
                                         catLabel,
                                         style:
                                             theme.textTheme.bodySmall?.copyWith(
-                                          color: theme
-                                              .colorScheme.onSurfaceVariant,
-                                          fontSize: 11,
+                                          color: catColor,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 11.5,
                                         ),
                                       ),
                                     ],

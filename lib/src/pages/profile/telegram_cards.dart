@@ -171,14 +171,18 @@ class TelegramCommunityCard extends StatelessWidget {
 }
 
 ButtonStyle _buttonStyle(ThemeData theme) {
+  final isDark = theme.brightness == Brightness.dark;
   return OutlinedButton.styleFrom(
-    minimumSize: const Size.fromHeight(46),
+    minimumSize: const Size.fromHeight(42),
+    backgroundColor: isDark ? Colors.black : Colors.white,
     side: BorderSide(
-      color: theme.colorScheme.primary.withAlpha(110),
-      width: 1,
+      color: isDark
+          ? const Color(0x66A78BFA)
+          : const Color(0x667C4DFF),
+      width: 0.9,
     ),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12.0),
+      borderRadius: BorderRadius.circular(15.0),
     ),
   );
 }

@@ -1,5 +1,6 @@
 import 'package:ai_chat/src/agent/client_tool_registry.dart';
 import 'package:ai_chat/src/models/agent_event.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -149,23 +150,28 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
     final isCommand = item.action == 'run_command';
     final commandText = (item.params['command'] ?? item.subtitle).toString();
 
-    final bgColor = isDark ? const Color(0xFF0A0A0C) : const Color(0xFFF3F3F8);
-    final borderColor = _status == 'executed'
-        ? Colors.green.withAlpha(135)
+    final successColor =
+        isDark ? ObsidianColors.emeraldDark : ObsidianColors.emeraldLight;
+    final linkColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
+    final variant = _status == 'executed'
+        ? ObsidianVariant.success
         : _status == 'error'
-            ? theme.colorScheme.error.withAlpha(140)
-            : theme.dividerColor.withAlpha(isDark ? 165 : 195);
+            ? ObsidianVariant.error
+            : _status == 'cancelled'
+                ? ObsidianVariant.neutral
+                : ObsidianVariant.accent;
 
-    final termBg = isDark ? const Color(0xFF050507) : const Color(0xFFEAEAF1);
+    final termBg = isDark ? const Color(0xFF040406) : const Color(0xFFFAFBFD);
+    final termBorder =
+        isDark ? const Color(0x1EFFFFFF) : const Color(0x1A18182A);
 
-    return Container(
-      margin: const EdgeInsets.only(top: 12, bottom: 4),
+    return ObsidianSurface(
+      variant: variant,
+      borderRadius: BorderRadius.circular(18),
+      glowAlignment: const Alignment(-0.75, -1.0),
+      margin: const EdgeInsets.only(top: 10, bottom: 4),
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: borderColor, width: 1.0),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -179,10 +185,10 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                   _iconForAction(item.action),
                   size: 20,
                   color: _status == 'executed'
-                      ? Colors.green
+                      ? successColor
                       : _status == 'error'
                           ? theme.colorScheme.error
-                          : theme.colorScheme.onSurface.withAlpha(215),
+                          : theme.colorScheme.onSurface.withAlpha(225),
                 ),
               ),
               const SizedBox(width: 10),
@@ -194,7 +200,7 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                       item.title,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                        fontSize: 14.5,
                         height: 1.25,
                         color: theme.colorScheme.onSurface,
                       ),
@@ -205,7 +211,7 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                         item.subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 12.5,
+                          fontSize: 12.2,
                         ),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
@@ -223,8 +229,8 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               decoration: BoxDecoration(
                 color: termBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: theme.dividerColor.withAlpha(110)),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: termBorder),
               ),
               child: SelectionArea(
                 child: Text(
@@ -264,36 +270,29 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
           else if (_status == 'pending')
             Row(
               children: [
-                FilledButton(
+                ObsidianPrimaryButton(
                   onPressed: _handleExecute,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 9,
-                    ),
-                    visualDensity: VisualDensity.compact,
+                  borderRadius: BorderRadius.circular(11),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 6.5,
                   ),
-                  child: const Text(
-                    'Выполнить',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                  child: const Text('Выполнить'),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 TextButton(
                   onPressed: _handleCancel,
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurfaceVariant,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: const Text('Отмена'),
+                  child: const Text(
+                    'Отмена',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             )
@@ -302,13 +301,13 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
               children: [
                 Icon(
                   _status == 'executed'
-                      ? Icons.check_circle_rounded
+                      ? Icons.check_circle_outline_rounded
                       : _status == 'cancelled'
                           ? Icons.cancel_outlined
                           : Icons.info_outline_rounded,
                   size: 16,
                   color: _status == 'executed'
-                      ? Colors.green
+                      ? successColor
                       : _status == 'cancelled'
                           ? theme.colorScheme.onSurfaceVariant
                           : theme.colorScheme.error,
@@ -320,17 +319,18 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                         (_status == 'executed' ? 'Выполнено' : 'Отменено'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: _status == 'executed'
-                          ? Colors.green
+                          ? successColor
                           : _status == 'cancelled'
                               ? theme.colorScheme.onSurfaceVariant
                               : theme.colorScheme.error,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 TextButton(
                   onPressed: _handleExecute,
                   style: TextButton.styleFrom(
+                    foregroundColor: linkColor,
                     visualDensity: VisualDensity.compact,
                   ),
                   child: Text(
@@ -339,6 +339,7 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                         : _status == 'cancelled'
                             ? 'Выполнить'
                             : 'Повторить',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -414,8 +415,8 @@ class _ActionConfirmationCardState extends State<ActionConfirmationCard> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: termBg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: theme.dividerColor.withAlpha(100)),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: termBorder),
                 ),
                 child: SingleChildScrollView(
                   child: SelectionArea(

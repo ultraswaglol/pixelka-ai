@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/data/services/settings_service.dart';
 import 'package:ai_chat/src/providers/chat_message_service.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -142,134 +143,106 @@ class EmptyChatScreen extends StatelessWidget {
     VoidCallback? onTapOverride,
   }) {
     final isDark = theme.brightness == Brightness.dark;
-    final bgColor = isAccent
-        ? (isDark
-            ? const Color(0xFF161324)
-            : Color.alphaBlend(
-                theme.colorScheme.primary.withAlpha(18),
-                theme.colorScheme.surface,
-              ))
-        : (isDark ? const Color(0xFF111114) : theme.colorScheme.surface);
-    final borderColor = isAccent
-        ? theme.colorScheme.primary.withAlpha(isDark ? 185 : 150)
-        : theme.dividerColor.withAlpha(isDark ? 165 : 190);
+    final accentIconColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
+    final neutralIconColor =
+        isDark ? const Color(0xFFB4B4C2) : const Color(0xFF5C5C70);
 
-    return Material(
-      color: bgColor,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTapOverride ??
-            (onPromptTap == null ? null : () => onPromptTap!(item.prompt)),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: borderColor,
-              width: isAccent ? 1.2 : 1.0,
+    return ObsidianSurface(
+      variant: isAccent ? ObsidianVariant.accent : ObsidianVariant.neutral,
+      borderRadius: BorderRadius.circular(20),
+      glowAlignment: const Alignment(-0.7, -1.0),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+      onTap: onTapOverride ??
+          (onPromptTap == null ? null : () => onPromptTap!(item.prompt)),
+      child: Row(
+        children: [
+          Icon(
+            item.icon,
+            size: 21,
+            color: isAccent ? accentIconColor : neutralIconColor,
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.title,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 12.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
-          child: Row(
-            children: [
-              Icon(
-                item.icon,
-                size: 21,
-                color: isAccent
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      item.title,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      item.subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12.5,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant.withAlpha(150),
-              ),
-            ],
+          const SizedBox(width: 8),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: isAccent
+                ? accentIconColor
+                : theme.colorScheme.onSurfaceVariant.withAlpha(165),
           ),
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildSquareTile(ThemeData theme, _QuickPrompt item) {
     final isDark = theme.brightness == Brightness.dark;
-    final bgColor =
-        isDark ? const Color(0xFF111114) : theme.colorScheme.surface;
-    final borderColor = theme.dividerColor.withAlpha(isDark ? 165 : 190);
+    final iconColor =
+        isDark ? const Color(0xFFB4B4C2) : const Color(0xFF5C5C70);
 
-    return Material(
-      color: bgColor,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onPromptTap == null ? null : () => onPromptTap!(item.prompt),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: borderColor, width: 1.0),
+    return ObsidianSurface(
+      variant: ObsidianVariant.neutral,
+      borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.all(14),
+      onTap: onPromptTap == null ? null : () => onPromptTap!(item.prompt),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            item.icon,
+            size: 20,
+            color: iconColor,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                item.icon,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                item.title,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                item.subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            item.title,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
+          const SizedBox(height: 2),
+          Text(
+            item.subtitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
@@ -303,11 +276,10 @@ class EmptyChatScreen extends StatelessWidget {
                   : 'Списки, напоминания, поиск и помощь на каждый день — текстом или голосом',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
-                fontSize: 14,
+                fontSize: 13.8,
               ),
             ),
             const SizedBox(height: 22),
-            // Строка 1: акцентная широкая плитка «Мои дела» (открывает органайзер в 1 тап)
             _buildWideTile(
               theme,
               prompts[0],
@@ -317,7 +289,6 @@ class EmptyChatScreen extends StatelessWidget {
                   : () => onOpenOrganizer!(0),
             ),
             const SizedBox(height: 10),
-            // Строка 2: парные плитки
             Row(
               children: [
                 Expanded(child: _buildSquareTile(theme, prompts[1])),
@@ -326,7 +297,6 @@ class EmptyChatScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // Строка 3: парные плитки
             Row(
               children: [
                 Expanded(child: _buildSquareTile(theme, prompts[3])),
@@ -335,7 +305,6 @@ class EmptyChatScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // Строка 4: компактная нижняя плитка
             _buildWideTile(theme, prompts[5]),
           ],
         ),
@@ -411,7 +380,7 @@ class _TypingIndicatorState extends State<TypingIndicator> {
             style: TextStyle(
               fontFamily: 'monospace',
               fontSize: 11.5,
-              color: theme.colorScheme.onSurfaceVariant.withAlpha(180),
+              color: theme.colorScheme.onSurfaceVariant.withAlpha(185),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -429,79 +398,51 @@ class _TypingIndicatorState extends State<TypingIndicator> {
       return const SizedBox.shrink();
     }
 
-    if (settings.chatLayoutStyle == ChatLayoutStyle.messenger) {
-      return _buildMessengerIndicator(context);
-    } else {
-      return _buildFullWidthIndicator(context);
-    }
-  }
-
-  Widget _buildMessengerIndicator(BuildContext context) {
-    final messageService = context.watch<ChatMessageService>();
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     final label =
         messageService.transcriptionStatus ?? _phrases[_currentPhraseIndex];
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.80,
-        ),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF111114) : theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: theme.dividerColor.withAlpha(isDark ? 175 : 200),
-            width: 1.0,
+    if (settings.chatLayoutStyle == ChatLayoutStyle.messenger) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.82,
+          ),
+          child: ObsidianSurface(
+            variant: ObsidianVariant.stepPill,
+            borderRadius: BorderRadius.circular(999),
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _PulseDotsIndicator(),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                _buildElapsedBadge(messageService, theme),
+              ],
+            ),
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const _PulseDotsIndicator(),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontSize: 13.5,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            _buildElapsedBadge(messageService, theme),
-          ],
-        ),
-      ),
-    );
-  }
+      );
+    }
 
-  Widget _buildFullWidthIndicator(BuildContext context) {
-    final messageService = context.watch<ChatMessageService>();
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final label =
-        messageService.transcriptionStatus ?? _phrases[_currentPhraseIndex];
-
-    return Container(
+    return ObsidianSurface(
+      variant: ObsidianVariant.stepPill,
+      borderRadius: BorderRadius.circular(16),
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF111114) : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.dividerColor.withAlpha(isDark ? 175 : 200),
-          width: 1.0,
-        ),
-      ),
       child: Row(
         children: [
           const _PulseDotsIndicator(),
@@ -552,8 +493,10 @@ class _PulseDotsIndicatorState extends State<_PulseDotsIndicator>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dotColor = theme.colorScheme.primary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dotA = isDark ? ObsidianColors.lavender : ObsidianColors.primary;
+    final dotB = isDark ? ObsidianColors.primary : ObsidianColors.primaryDeep;
+    final dotC = isDark ? ObsidianColors.tealDark : ObsidianColors.tealLight;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -561,15 +504,15 @@ class _PulseDotsIndicatorState extends State<_PulseDotsIndicator>
         _GlowingDot(
             controller: _controller,
             interval: const Interval(0.0, 0.55),
-            dotColor: dotColor),
+            dotColor: dotA),
         _GlowingDot(
             controller: _controller,
             interval: const Interval(0.2, 0.75),
-            dotColor: dotColor),
+            dotColor: dotB),
         _GlowingDot(
             controller: _controller,
             interval: const Interval(0.4, 0.95),
-            dotColor: dotColor),
+            dotColor: dotC),
       ],
     );
   }

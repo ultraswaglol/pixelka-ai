@@ -1,5 +1,6 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/models/chat_session.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ChatDrawer extends StatelessWidget {
@@ -29,8 +30,11 @@ class ChatDrawer extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final accentIcon =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
 
     return Drawer(
+      backgroundColor: isDark ? Colors.black : ObsidianColors.lightSoftBg,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -39,14 +43,7 @@ class ChatDrawer extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: Row(
                 children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
+                  const ObsidianPixelDot(size: 11),
                   const SizedBox(width: 10),
                   Text(
                     l10n.appTitle,
@@ -60,83 +57,74 @@ class ChatDrawer extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-              child: FilledButton.icon(
+              child: ObsidianPrimaryButton(
                 onPressed: onNewChat,
-                icon: const Icon(Icons.add_rounded, size: 19),
-                label: Text(l10n.newChat),
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
-                  ),
+                minHeight: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                borderRadius: BorderRadius.circular(20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.add_rounded, size: 18),
+                    const SizedBox(width: 6),
+                    Text(l10n.newChat),
+                  ],
                 ),
               ),
             ),
             if (onOpenOrganizer != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Material(
-                  color: isDark
-                      ? const Color(0xFF161324)
-                      : theme.colorScheme.primary.withAlpha(16),
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: onOpenOrganizer,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 11,
+                child: ObsidianSurface(
+                  variant: ObsidianVariant.accent,
+                  borderRadius: BorderRadius.circular(16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 10,
+                  ),
+                  onTap: onOpenOrganizer,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.checklist_rounded,
+                        size: 19,
+                        color: accentIcon,
                       ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: theme.colorScheme.primary.withAlpha(135),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Мои дела',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Списки и напоминания',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.checklist_rounded,
-                            size: 19,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Мои дела',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  'Списки и напоминания',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 19,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ],
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 19,
+                        color: accentIcon,
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
-            Divider(height: 1, color: theme.dividerColor.withAlpha(120)),
+            Divider(
+              height: 1,
+              color: isDark ? const Color(0x16FFFFFF) : const Color(0x1218182A),
+            ),
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -145,69 +133,46 @@ class ChatDrawer extends StatelessWidget {
                   final chat = chatSessions[index];
                   final isSelected = chat.id == selectedChatId;
 
-                  final borderColor = isSelected
-                      ? theme.colorScheme.primary.withAlpha(185)
-                      : theme.dividerColor.withAlpha(isDark ? 95 : 120);
-
-                  final tileColor = isSelected
-                      ? (isDark
-                          ? const Color(0xFF161324)
-                          : theme.colorScheme.primary.withAlpha(18))
-                      : (isDark
-                          ? const Color(0xFF111114)
-                          : theme.colorScheme.surface);
-
                   return Padding(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: borderColor,
-                          width: isSelected ? 1.2 : 1.0,
-                        ),
-                        borderRadius: BorderRadius.circular(12.0),
-                        color: tileColor,
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                    child: ObsidianSurface(
+                      variant: isSelected
+                          ? ObsidianVariant.accent
+                          : ObsidianVariant.neutral,
+                      borderRadius: BorderRadius.circular(15),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10.5,
                       ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(11.0),
-                          onTap: () => onChatSelected(chat.id),
-                          onLongPress: () => onChatLongPress(context, chat.id),
-                          onSecondaryTap: () =>
-                              onChatLongPress(context, chat.id),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  chat.isPinned
-                                      ? Icons.push_pin_rounded
-                                      : Icons.chat_bubble_outline_rounded,
-                                  size: 17,
-                                  color: (chat.isPinned || isSelected)
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    chat.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: isSelected
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      onTap: () => onChatSelected(chat.id),
+                      onLongPress: () => onChatLongPress(context, chat.id),
+                      onSecondaryTap: () => onChatLongPress(context, chat.id),
+                      child: Row(
+                        children: [
+                          Icon(
+                            chat.isPinned
+                                ? Icons.push_pin_rounded
+                                : Icons.chat_bubble_outline_rounded,
+                            size: 17,
+                            color: (chat.isPinned || isSelected)
+                                ? accentIcon
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              chat.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   );

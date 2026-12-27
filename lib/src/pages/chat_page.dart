@@ -7,6 +7,7 @@ import 'package:ai_chat/src/providers/chat_message_service.dart';
 import 'package:ai_chat/src/providers/chat_session_service.dart';
 import 'package:ai_chat/src/widgets/chat_drawer.dart';
 import 'package:ai_chat/src/widgets/chat_input_area.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:ai_chat/src/widgets/responsive_center.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -297,27 +298,17 @@ class _ChatPageState extends State<ChatPage>
           Positioned(
             bottom: 86,
             right: 16,
-            child: Material(
-              color: Theme.of(context).colorScheme.surface,
-              elevation: 2,
-              shadowColor: Colors.black.withAlpha(70),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: Theme.of(context).dividerColor.withAlpha(180),
-                ),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: scrollToBottom,
-                child: SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: Icon(
-                    Icons.arrow_downward_rounded,
-                    size: 19,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
+            child: ObsidianSurface(
+              variant: ObsidianVariant.neutral,
+              borderRadius: BorderRadius.circular(14),
+              onTap: scrollToBottom,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  Icons.arrow_downward_rounded,
+                  size: 19,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -326,9 +317,18 @@ class _ChatPageState extends State<ChatPage>
     );
 
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final hasMessages = _currentItems.isNotEmpty;
+    final pageBg = isDark
+        ? Colors.black
+        : (hasMessages
+            ? ObsidianColors.lightChatBg
+            : ObsidianColors.lightSoftBg);
 
     return Scaffold(
+      backgroundColor: pageBg,
       appBar: AppBar(
+        backgroundColor: pageBg,
         leading: isDesktop ? const SizedBox() : null,
         title: Text(
           sessionService.currentChat?.title ?? l10n.appTitle,
@@ -338,13 +338,15 @@ class _ChatPageState extends State<ChatPage>
             fontWeight: FontWeight.w700,
           ),
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: theme.dividerColor.withAlpha(110),
-          ),
-        ),
+        bottom: (!isDark && hasMessages)
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(
+                  height: 1,
+                  color: const Color(0x0F18182A),
+                ),
+              )
+            : null,
         actions: [
           IconButton(
             icon: Icon(

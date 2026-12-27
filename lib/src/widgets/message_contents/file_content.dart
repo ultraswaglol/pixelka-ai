@@ -2,6 +2,7 @@ import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/agent/client_tool_registry.dart';
 import 'package:ai_chat/src/models/chat_message.dart';
 import 'package:ai_chat/src/utils/launcher_helper.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,24 +90,26 @@ class FileContent extends StatelessWidget {
 
     final isActionable = isRemoteUrl || isLocalSaveable;
 
-    final fileTile = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: onBubbleColor.withAlpha(18),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: onBubbleColor.withAlpha(35)),
-      ),
+    final isDark = theme.brightness == Brightness.dark;
+    final accentColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
+
+    final fileTile = ObsidianSurface(
+      variant: ObsidianVariant.neutral,
+      borderRadius: BorderRadius.circular(13),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      onTap: isActionable ? openOrSaveFile : null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(fileIcon, size: 22, color: onBubbleColor.withAlpha(210)),
+          Icon(fileIcon, size: 22, color: accentColor),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
               fileName,
               style: TextStyle(
                 color: onBubbleColor,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -118,7 +121,7 @@ class FileContent extends StatelessWidget {
               icon: Icon(
                 Icons.download_rounded,
                 size: 20,
-                color: theme.colorScheme.primary,
+                color: accentColor,
               ),
               tooltip: isLocalSaveable ? 'Сохранить в Загрузки' : l10n.openFile,
               onPressed: openOrSaveFile,
@@ -133,13 +136,7 @@ class FileContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        isActionable
-            ? InkWell(
-                onTap: openOrSaveFile,
-                borderRadius: BorderRadius.circular(10),
-                child: fileTile,
-              )
-            : fileTile,
+        fileTile,
         if (promptText.isNotEmpty) ...[
           const SizedBox(height: 8),
           SelectionArea(

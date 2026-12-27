@@ -29,18 +29,17 @@ class DateSeparator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14.0),
         child: Text(
           _formatDate(context).toUpperCase(),
           style: TextStyle(
-            fontFamily: 'monospace',
-            color: theme.colorScheme.onSurfaceVariant.withAlpha(175),
+            color: isDark ? const Color(0xFF747482) : const Color(0xFF86869A),
             fontSize: 11,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 1.2,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.7,
           ),
         ),
       ),

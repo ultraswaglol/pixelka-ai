@@ -3,6 +3,7 @@ import 'package:ai_chat/src/data/services/settings_service.dart';
 import 'package:ai_chat/src/services/audio_recording_service.dart';
 import 'package:ai_chat/src/utils/blob/blob_helper.dart';
 import 'package:ai_chat/src/utils/clipboard_image/clipboard_image.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -535,15 +536,19 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     final isDark = theme.brightness == Brightness.dark;
     final bgColor = isActive
         ? (isDark
-            ? const Color(0xFF1F1836)
-            : theme.colorScheme.primary.withAlpha(22))
-        : Colors.transparent;
+            ? const Color(0x2B7C4DFF)
+            : ObsidianColors.primary.withAlpha(24))
+        : (isDark ? Colors.transparent : const Color(0xFFFAFAFD));
     final borderColor = isActive
-        ? theme.colorScheme.primary.withAlpha(isDark ? 190 : 170)
-        : theme.dividerColor.withAlpha(isDark ? 170 : 190);
+        ? (isDark
+            ? ObsidianColors.lavender.withAlpha(205)
+            : ObsidianColors.primary.withAlpha(185))
+        : (isDark
+            ? const Color(0x2EFFFFFF)
+            : const Color(0x2918182A));
     final textColor = isActive
-        ? (isDark ? const Color(0xFFD9C6FF) : theme.colorScheme.primary)
-        : theme.colorScheme.onSurfaceVariant;
+        ? (isDark ? const Color(0xFFE0D4FF) : ObsidianColors.primaryDeep)
+        : (isDark ? const Color(0xFFB4B4C2) : const Color(0xFF545468));
 
     return Material(
       color: bgColor,
@@ -554,12 +559,12 @@ class _ChatInputAreaState extends State<ChatInputArea> {
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 12,
+              fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
               color: textColor,
               height: 1.1,
             ),
@@ -582,7 +587,6 @@ class _ChatInputAreaState extends State<ChatInputArea> {
 
     final bool enterSendsMessage = _isDesktopOrWeb && !widget.isBotTyping;
 
-    final isDark = theme.brightness == Brightness.dark;
     final isEnglish = Localizations.localeOf(context).languageCode == 'en';
 
     Widget textField = TextField(
@@ -593,13 +597,13 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       keyboardType: TextInputType.multiline,
       textInputAction: _isDesktopOrWeb ? null : TextInputAction.newline,
       decoration: InputDecoration(
-        hintText: isEnglish ? 'Write a message...' : 'Написать...',
+        hintText: isEnglish ? 'Ask me anything...' : 'Спроси что-нибудь...',
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
       ),
     );
 
@@ -618,7 +622,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
     }
 
     return Material(
-      color: theme.scaffoldBackgroundColor,
+      color: Colors.transparent,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -628,20 +632,12 @@ class _ChatInputAreaState extends State<ChatInputArea> {
             children: [
               if (hasImage && _pickedImageBytes != null) _buildImagePreview(),
               if (hasFile) _buildFilePreview(theme),
-              Container(
-                padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF111114)
-                      : theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: audioState.isRecording
-                        ? theme.colorScheme.error.withAlpha(160)
-                        : theme.dividerColor.withAlpha(isDark ? 185 : 200),
-                    width: 1.0,
-                  ),
-                ),
+              ObsidianSurface(
+                variant: audioState.isRecording
+                    ? ObsidianVariant.error
+                    : ObsidianVariant.pill,
+                borderRadius: BorderRadius.circular(26),
+                padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -655,7 +651,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                       )
                     else if (!audioState.isRecording)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 1),
+                        padding: const EdgeInsets.only(bottom: 1.5),
                         child: AttachmentButton(
                           isDisabled: widget.isBotTyping,
                           onPickImage: _handlePickImage,
@@ -680,7 +676,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                     if (!audioState.isRecording) ...[
                       const SizedBox(width: 6),
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
+                        padding: const EdgeInsets.only(bottom: 7.5),
                         child: _buildModeChip(
                           theme: theme,
                           label: isEnglish ? 'Auto' : 'Авто',
@@ -689,7 +685,7 @@ class _ChatInputAreaState extends State<ChatInputArea> {
                         ),
                       ),
                     ],
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                     _buildTrailingActionButton(
                       l10n,
                       audioState,
@@ -757,62 +753,61 @@ class _ChatInputAreaState extends State<ChatInputArea> {
       padding: const EdgeInsets.only(bottom: 8.0, left: 50, right: 8),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Container(
+        child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 320),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withAlpha(120),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _iconForFileName(file.name),
-                size: 22,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      file.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (_pickedFileSize != null && _pickedFileSize! > 0)
+          child: ObsidianSurface(
+            variant: ObsidianVariant.neutral,
+            borderRadius: BorderRadius.circular(14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _iconForFileName(file.name),
+                  size: 22,
+                  color: theme.brightness == Brightness.dark
+                      ? ObsidianColors.lavender
+                      : ObsidianColors.primaryDeep,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        _formatFileSize(_pickedFileSize!),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        file.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                  ],
+                      if (_pickedFileSize != null && _pickedFileSize! > 0)
+                        Text(
+                          _formatFileSize(_pickedFileSize!),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              GestureDetector(
-                onTap: () => setState(() {
-                  _pickedFile = null;
-                  _pickedFileBytes = null;
-                  _pickedFileSize = null;
-                }),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () => setState(() {
+                    _pickedFile = null;
+                    _pickedFileBytes = null;
+                    _pickedFileSize = null;
+                  }),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

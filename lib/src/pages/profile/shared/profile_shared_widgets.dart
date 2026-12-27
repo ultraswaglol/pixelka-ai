@@ -1,4 +1,5 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,22 +9,12 @@ class ProfileSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF111114) : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(14.0),
-        border: Border.all(
-          color: theme.dividerColor.withAlpha(isDark ? 175 : 200),
-          width: 1.0,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: child,
-      ),
+    return ObsidianSurface(
+      variant: ObsidianVariant.profile,
+      borderRadius: BorderRadius.circular(20),
+      glowAlignment: const Alignment(-0.7, -1.0),
+      padding: const EdgeInsets.all(16.0),
+      child: child,
     );
   }
 }
@@ -36,14 +27,18 @@ class CardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final iconColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
+
     return Row(
       children: [
-        Icon(icon, color: theme.colorScheme.primary, size: 22),
+        Icon(icon, color: iconColor, size: 22),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
+            style: theme.textTheme.titleLarge?.copyWith(fontSize: 17.5),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -96,9 +91,16 @@ class CopyableField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
+    final fillColor = isDark ? Colors.black : const Color(0xFFFAFBFD);
+    final borderColor =
+        isDark ? const Color(0x24FFFFFF) : const Color(0x1A18182A);
+    final iconColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
+
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: fillColor,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -112,9 +114,7 @@ class CopyableField extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: theme.dividerColor.withAlpha(110),
-            ),
+            border: Border.all(color: borderColor),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -135,7 +135,7 @@ class CopyableField extends StatelessWidget {
               Icon(
                 Icons.copy_rounded,
                 size: 18,
-                color: theme.colorScheme.primary,
+                color: iconColor,
               ),
             ],
           ),

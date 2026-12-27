@@ -7,6 +7,7 @@ import 'package:ai_chat/src/models/chat_message.dart';
 import 'package:ai_chat/src/providers/chat_message_service.dart';
 import 'package:ai_chat/src/utils/launcher_helper.dart';
 import 'package:ai_chat/src/widgets/code_block.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -217,7 +218,7 @@ class TextContent extends StatelessWidget {
     );
 
     final inlineCodeBg =
-        isDark ? const Color(0xFF262630) : const Color(0xFFE5E7EB);
+        isDark ? const Color(0xFF14111F) : const Color(0xFFF2EFFA);
 
     final styleSheet = MarkdownStyleSheet(
       p: baseTextStyle,
@@ -419,10 +420,12 @@ class _AgentStepsBlockState extends State<_AgentStepsBlock> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final bgColor =
-        isDark ? const Color(0xFF0B0B0E) : const Color(0xFFF3F3F8);
-    final borderColor = theme.dividerColor.withAlpha(isDark ? 155 : 185);
-    final mutedColor = theme.colorScheme.onSurfaceVariant;
+    final dividerCol =
+        isDark ? const Color(0x18FFFFFF) : const Color(0x1418182A);
+    final mutedColor =
+        isDark ? const Color(0xFFB6B6C4) : const Color(0xFF545468);
+    final accentIconColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
 
     final runningStep = widget.steps.cast<_AgentStepItem?>().firstWhere(
           (s) => s?.status == 'running',
@@ -436,138 +439,145 @@ class _AgentStepsBlockState extends State<_AgentStepsBlock> {
             ? widget.steps.first.label
             : 'Выполнено шагов: ${widget.steps.length}';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Row(
-                children: [
-                  if (isRunning)
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.primary,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ObsidianSurface(
+        variant: ObsidianVariant.stepPill,
+        borderRadius: BorderRadius.circular(_expanded ? 14 : 20),
+        child: Column(
+          crossAxisAlignment:
+              _expanded ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                child: Row(
+                  mainAxisSize: _expanded ? MainAxisSize.max : MainAxisSize.min,
+                  children: [
+                    if (isRunning)
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: accentIconColor,
+                        ),
+                      )
+                    else
+                      Icon(
+                        _iconForTool(widget.steps.last.name),
+                        size: 15,
+                        color: accentIconColor,
                       ),
-                    )
-                  else
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        headerText,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: mutedColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
                     Icon(
-                      _iconForTool(widget.steps.last.name),
-                      size: 16,
-                      color: theme.colorScheme.primary,
+                      _expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 17,
+                      color: mutedColor.withAlpha(180),
                     ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      headerText,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: mutedColor,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  ],
+                ),
+              ),
+            ),
+            AnimatedCrossFade(
+              firstChild: const SizedBox.shrink(),
+              secondChild: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Divider(height: 1, color: dividerCol),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 7, 11, 9),
+                    child: Column(
+                      children: widget.steps.map((step) {
+                        final isStepRunning = step.status == 'running';
+                        final isStepError = step.status == 'error';
+                        final doneColor = isDark
+                            ? ObsidianColors.emeraldDark
+                            : ObsidianColors.emeraldLight;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: isStepRunning
+                                    ? SizedBox(
+                                        width: 13,
+                                        height: 13,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.8,
+                                          color: accentIconColor,
+                                        ),
+                                      )
+                                    : Icon(
+                                        isStepError
+                                            ? Icons.error_outline_rounded
+                                            : Icons
+                                                .check_circle_outline_rounded,
+                                        size: 15,
+                                        color: isStepError
+                                            ? theme.colorScheme.error
+                                            : doneColor,
+                                      ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      step.label,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: mutedColor,
+                                      ),
+                                    ),
+                                    if (step.summary.isNotEmpty)
+                                      Text(
+                                        step.summary,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: mutedColor.withAlpha(190),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
                     ),
-                  ),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: mutedColor,
                   ),
                 ],
               ),
+              crossFadeState: _expanded
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+              duration: const Duration(milliseconds: 180),
             ),
-          ),
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Divider(height: 1, color: borderColor),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-                  child: Column(
-                    children: widget.steps.map((step) {
-                      final isStepRunning = step.status == 'running';
-                      final isStepError = step.status == 'error';
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: isStepRunning
-                                  ? SizedBox(
-                                      width: 13,
-                                      height: 13,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 1.8,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                    )
-                                  : Icon(
-                                      isStepError
-                                          ? Icons.error_outline_rounded
-                                          : Icons.check_circle_outline_rounded,
-                                      size: 15,
-                                      color: isStepError
-                                          ? theme.colorScheme.error
-                                          : Colors.green,
-                                    ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    step.label,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: mutedColor,
-                                    ),
-                                  ),
-                                  if (step.summary.isNotEmpty)
-                                    Text(
-                                      step.summary,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: mutedColor.withAlpha(200),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-            ),
-            crossFadeState: _expanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 180),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -593,17 +603,19 @@ class _ThinkingBlockState extends State<_ThinkingBlock> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final bgColor =
-        isDark ? Colors.white.withAlpha(10) : Colors.black.withAlpha(8);
-    final borderColor = theme.dividerColor.withAlpha(90);
-    final mutedColor = theme.colorScheme.onSurfaceVariant;
+    final dividerCol =
+        isDark ? const Color(0x18FFFFFF) : const Color(0x1418182A);
+    final mutedColor =
+        isDark ? const Color(0xFFB6B6C4) : const Color(0xFF545468);
+    final accentIconColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
     final inlineCodeBg =
-        isDark ? Colors.white.withAlpha(16) : Colors.black.withAlpha(12);
+        isDark ? const Color(0xFF14111F) : const Color(0xFFF2EFFA);
 
     final thinkingTextStyle = TextStyle(
       fontSize: 13,
       height: 1.45,
-      color: mutedColor,
+      color: theme.colorScheme.onSurfaceVariant,
     );
 
     final thinkingStyleSheet = MarkdownStyleSheet(
@@ -634,93 +646,94 @@ class _ThinkingBlockState extends State<_ThinkingBlock> {
       codeblockPadding: const EdgeInsets.all(8),
     );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: borderColor),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                children: [
-                  if (widget.isThinkingNow)
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.primary,
-                      ),
-                    )
-                  else
-                    Icon(Icons.psychology_outlined,
-                        size: 16, color: mutedColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ObsidianSurface(
+        variant: ObsidianVariant.stepPill,
+        borderRadius: BorderRadius.circular(_expanded ? 14 : 20),
+        child: Column(
+          crossAxisAlignment:
+              _expanded ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                child: Row(
+                  mainAxisSize: _expanded ? MainAxisSize.max : MainAxisSize.min,
+                  children: [
+                    if (widget.isThinkingNow)
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: accentIconColor,
+                        ),
+                      )
+                    else
+                      Icon(Icons.psychology_outlined,
+                          size: 15.5, color: accentIconColor),
+                    const SizedBox(width: 7),
+                    Text(
                       widget.isThinkingNow ? 'Думаю...' : 'Ход мыслей',
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                         color: mutedColor,
                       ),
                     ),
-                  ),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: mutedColor,
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Icon(
+                      _expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 17,
+                      color: mutedColor.withAlpha(180),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: widget.thinking.isEmpty
-                ? const SizedBox.shrink()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Divider(height: 1, color: borderColor),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                        child: SelectionArea(
-                          child: MarkdownBody(
-                            data: widget.thinking,
-                            selectable: false,
-                            fitContent: true,
-                            extensionSet: _buildMarkdownExtensionSet(),
-                            styleSheet: thinkingStyleSheet,
-                            builders: {
-                              'latexBlock': _LatexBlockBuilder(
-                                textStyle: thinkingTextStyle,
-                              ),
-                              'latexInline': _LatexInlineBuilder(
-                                textStyle: thinkingTextStyle,
-                              ),
-                            },
+            AnimatedCrossFade(
+              firstChild: const SizedBox.shrink(),
+              secondChild: widget.thinking.isEmpty
+                  ? const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Divider(height: 1, color: dividerCol),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                          child: SelectionArea(
+                            child: MarkdownBody(
+                              data: widget.thinking,
+                              selectable: false,
+                              fitContent: true,
+                              extensionSet: _buildMarkdownExtensionSet(),
+                              styleSheet: thinkingStyleSheet,
+                              builders: {
+                                'latexBlock': _LatexBlockBuilder(
+                                  textStyle: thinkingTextStyle,
+                                ),
+                                'latexInline': _LatexInlineBuilder(
+                                  textStyle: thinkingTextStyle,
+                                ),
+                              },
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-            crossFadeState: _expanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 180),
-          ),
-        ],
+                      ],
+                    ),
+              crossFadeState: _expanded
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+              duration: const Duration(milliseconds: 180),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:ai_chat/l10n/app_localizations.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,29 +51,28 @@ class _CodeBlockState extends State<CodeBlock> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final bgColor = isDark ? const Color(0xFF141418) : const Color(0xFFF3F4F6);
     final headerColor =
-        isDark ? const Color(0xFF1E1E24) : const Color(0xFFE5E7EB);
-    final borderColor = theme.dividerColor.withAlpha(110);
+        isDark ? const Color(0x08FFFFFF) : const Color(0xFFF1F2F8);
+    final headerBorder =
+        isDark ? const Color(0x14FFFFFF) : const Color(0x1418182A);
+    final bodyBg = isDark ? Colors.transparent : const Color(0xFFFAFBFD);
     final label =
         widget.language.trim().isEmpty ? 'code' : widget.language.trim();
 
-    return Container(
-      width: double.infinity,
+    return ObsidianSurface(
+      variant: ObsidianVariant.neutral,
+      borderRadius: BorderRadius.circular(14),
       margin: const EdgeInsets.symmetric(vertical: 8.0),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            color: headerColor,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: headerColor,
+              border: Border(bottom: BorderSide(color: headerBorder)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -80,7 +80,7 @@ class _CodeBlockState extends State<CodeBlock> {
                   label,
                   style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -96,18 +96,22 @@ class _CodeBlockState extends State<CodeBlock> {
                       children: [
                         Icon(
                           _copied ? Icons.check_rounded : Icons.copy_rounded,
-                          size: 15,
+                          size: 14,
                           color: _copied
-                              ? Colors.green
+                              ? (isDark
+                                  ? ObsidianColors.emeraldDark
+                                  : ObsidianColors.emeraldLight)
                               : theme.colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           _copied ? 'OK' : 'Copy',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11.5,
                             color: _copied
-                                ? Colors.green
+                                ? (isDark
+                                    ? ObsidianColors.emeraldDark
+                                    : ObsidianColors.emeraldLight)
                                 : theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -118,20 +122,23 @@ class _CodeBlockState extends State<CodeBlock> {
               ],
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(12),
-            child: Text.rich(
-              TextSpan(
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13.5,
-                  height: 1.45,
-                  color: isDark
-                      ? const Color(0xFFE2E8F0)
-                      : const Color(0xFF1F2937),
+          ColoredBox(
+            color: bodyBg,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.all(12),
+              child: Text.rich(
+                TextSpan(
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                    height: 1.5,
+                    color: isDark
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFF1F2937),
+                  ),
+                  children: _highlightCode(widget.code, isDark),
                 ),
-                children: _highlightCode(widget.code, isDark),
               ),
             ),
           ),

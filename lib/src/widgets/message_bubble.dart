@@ -1,4 +1,3 @@
-
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/data/services/settings_service.dart';
 import 'package:ai_chat/src/models/chat_message.dart';
@@ -9,6 +8,7 @@ import 'package:ai_chat/src/widgets/message_contents/audio_content.dart';
 import 'package:ai_chat/src/widgets/message_contents/file_content.dart';
 import 'package:ai_chat/src/widgets/message_contents/image_content.dart';
 import 'package:ai_chat/src/widgets/message_contents/text_content.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -87,7 +87,7 @@ class MessageBubble extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogCtx),
             child: Text(l10n.cancel),
           ),
-          FilledButton(
+          ObsidianPrimaryButton(
             onPressed: () {
               final text = controller.text.trim();
               if (text.isEmpty) return;
@@ -196,41 +196,38 @@ class MessageBubble extends StatelessWidget {
 
   Widget _buildMessengerBubble(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final isUserMessage = message.isUserMessage;
     final textColor = theme.colorScheme.onSurface;
 
     final screenWidth = MediaQuery.of(context).size.width;
-    final maxBubbleWidth = screenWidth * (isUserMessage ? 0.80 : 0.86);
-    final cappedMaxWidth = maxBubbleWidth > 680 ? 680.0 : maxBubbleWidth;
 
     if (isUserMessage) {
-      final cardColor = isDark
-          ? const Color(0xFF161324)
-          : Color.alphaBlend(
-              theme.colorScheme.primary.withAlpha(18),
-              theme.colorScheme.surface,
-            );
-      final borderColor =
-          theme.colorScheme.primary.withAlpha(isDark ? 210 : 170);
+      final maxBubbleWidth = screenWidth * 0.80;
+      final cappedMaxWidth = maxBubbleWidth > 620 ? 620.0 : maxBubbleWidth;
 
-      final userTile = Container(
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(14.0),
-          border: Border.all(color: borderColor, width: 1.5),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _buildMessageContent(context, textColor),
-              _buildBottomWidget(context, textColor, isMessenger: true),
-            ],
-          ),
+      const userRadius = BorderRadius.only(
+        topLeft: Radius.circular(20),
+        topRight: Radius.circular(20),
+        bottomLeft: Radius.circular(20),
+        bottomRight: Radius.circular(5),
+      );
+
+      final userTile = ObsidianSurface(
+        variant: ObsidianVariant.accent,
+        borderRadius: userRadius,
+        glowAlignment: const Alignment(0.75, -1.0),
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _buildMessageContent(context, textColor),
+            ),
+            _buildBottomWidget(context, textColor, isMessenger: true),
+          ],
         ),
       );
 
@@ -243,112 +240,55 @@ class MessageBubble extends StatelessWidget {
       );
     }
 
-    // Плитка ответа Пиксельки — Swiss Precision Tile (Вариант 1)
-    final botCardColor =
-        isDark ? const Color(0xFF111114) : theme.colorScheme.surface;
-    final botBorderColor = theme.dividerColor.withAlpha(isDark ? 175 : 200);
+    // Гибрид D × B: бесшовный ответ Пиксельки без внешней коробки,
+    // с верхним градиентным лучом и мягким растворяющимся свечением.
     final genDuration = extractGenerationDuration(message.text);
-    final headerMeta = genDuration != null
-        ? 'PIXELKA  ·  ${formatGenerationDuration(genDuration).toUpperCase()}'
-        : 'PIXELKA';
+    final durationLabel =
+        genDuration != null ? formatGenerationDuration(genDuration) : null;
 
-    final botTile = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-      decoration: BoxDecoration(
-        color: botCardColor,
-        borderRadius: BorderRadius.circular(14.0),
-        border: Border.all(color: botBorderColor, width: 1.0),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              headerMeta,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.0,
-                color: theme.colorScheme.onSurfaceVariant.withAlpha(185),
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: 8),
-            _buildMessageContent(context, textColor),
-            _buildBottomWidget(context, textColor, isMessenger: true),
-          ],
-        ),
-      ),
-    );
-
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: cappedMaxWidth),
-        child: botTile,
+    return ObsidianSeamlessBotContainer(
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      padding: const EdgeInsets.fromLTRB(6, 12, 6, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ObsidianPixelBadge(durationLabel: durationLabel),
+          const SizedBox(height: 8),
+          _buildMessageContent(context, textColor),
+          _buildBottomWidget(context, textColor, isMessenger: true),
+        ],
       ),
     );
   }
 
   Widget _buildFullWidthBubble(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final isUserMessage = message.isUserMessage;
-
-    final cardColor = isUserMessage
-        ? (isDark
-            ? const Color(0xFF161324)
-            : Color.alphaBlend(
-                theme.colorScheme.primary.withAlpha(18),
-                theme.colorScheme.surface,
-              ))
-        : (isDark ? const Color(0xFF111114) : theme.colorScheme.surface);
-    final borderColor = isUserMessage
-        ? theme.colorScheme.primary.withAlpha(isDark ? 210 : 170)
-        : theme.dividerColor.withAlpha(isDark ? 175 : 200);
     final textColor = theme.colorScheme.onSurface;
     final genDuration =
         !isUserMessage ? extractGenerationDuration(message.text) : null;
-    final headerMeta = genDuration != null
-        ? 'PIXELKA  ·  ${formatGenerationDuration(genDuration).toUpperCase()}'
-        : 'PIXELKA';
+    final durationLabel =
+        genDuration != null ? formatGenerationDuration(genDuration) : null;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(14.0),
-        border: Border.all(
-          color: borderColor,
-          width: isUserMessage ? 1.5 : 1.0,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!isUserMessage) ...[
-              Text(
-                headerMeta,
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.0,
-                  color: theme.colorScheme.onSurfaceVariant.withAlpha(185),
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            _buildMessageContent(context, textColor),
-            _buildBottomWidget(context, textColor, isMessenger: false),
+    return ObsidianSurface(
+      variant: isUserMessage ? ObsidianVariant.accent : ObsidianVariant.neutral,
+      borderRadius: BorderRadius.circular(18),
+      glowAlignment: isUserMessage
+          ? const Alignment(0.7, -1.0)
+          : const Alignment(-0.5, -1.0),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(15, 12, 15, 9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!isUserMessage) ...[
+            ObsidianPixelBadge(durationLabel: durationLabel),
+            const SizedBox(height: 8),
           ],
-        ),
+          _buildMessageContent(context, textColor),
+          _buildBottomWidget(context, textColor, isMessenger: false),
+        ],
       ),
     );
   }
@@ -386,21 +326,23 @@ class MessageBubble extends StatelessWidget {
 
   Widget _buildBottomWidget(BuildContext context, Color color,
       {bool isMessenger = false}) {
-    final metaColor = color.withAlpha(155);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final metaColor = isDark
+        ? const Color(0xFF747482)
+        : const Color(0xFF86869A);
+    final userTimeColor = isDark
+        ? ObsidianColors.lavender
+        : ObsidianColors.primary;
     final timeStr = DateFormat('HH:mm').format(message.timestamp);
 
     final timeWidget = Text(
       timeStr,
       style: TextStyle(
-        fontFamily: 'monospace',
-        color: metaColor,
+        color: message.isUserMessage ? userTimeColor : metaColor,
         fontSize: 11,
+        fontWeight: message.isUserMessage ? FontWeight.w600 : FontWeight.w500,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
-    );
-
-    final padding = EdgeInsets.only(
-      top: isMessenger ? 6.0 : 8.0,
     );
 
     final isTyping = context.select((ChatMessageService s) => s.isTyping);
@@ -419,9 +361,10 @@ class MessageBubble extends StatelessWidget {
     if (message.isUserMessage) {
       final showEdit = message.type == MessageType.text;
       return Padding(
-        padding: padding,
+        padding: EdgeInsets.only(top: isMessenger ? 4.0 : 6.0),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
             timeWidget,
             if (showEdit) ...[
@@ -440,7 +383,7 @@ class MessageBubble extends StatelessWidget {
     final showRegenerate = message.type == MessageType.text;
 
     return Padding(
-      padding: EdgeInsets.only(top: isMessenger ? 10.0 : 8.0),
+      padding: EdgeInsets.only(top: isMessenger ? 9.0 : 8.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [

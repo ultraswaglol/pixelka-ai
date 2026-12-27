@@ -1,3 +1,4 @@
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SendButton extends StatelessWidget {
@@ -13,28 +14,68 @@ class SendButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    final bgColor = isDisabled
-        ? theme.colorScheme.surfaceContainerHighest
-        : theme.colorScheme.primary;
-
-    final iconColor = isDisabled
-        ? theme.colorScheme.onSurfaceVariant.withAlpha(100)
-        : theme.colorScheme.onPrimary;
-
-    return SizedBox(
-      width: 38,
-      height: 38,
-      child: Material(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(11),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(11),
-          onTap: isDisabled ? null : onPressed,
+    if (isDisabled) {
+      return SizedBox(
+        width: 40,
+        height: 40,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: theme.colorScheme.surfaceContainerHighest,
+          ),
           child: Icon(
             Icons.arrow_upward_rounded,
             size: 20,
-            color: iconColor,
+            color: theme.colorScheme.onSurfaceVariant.withAlpha(100),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isDark
+                ? const [
+                    ObsidianColors.primaryGradTop,
+                    ObsidianColors.primary,
+                  ]
+                : const [
+                    ObsidianColors.primaryGradTop,
+                    ObsidianColors.primaryDeep,
+                  ],
+          ),
+          border: Border.all(
+            color: Colors.white.withAlpha(isDark ? 90 : 50),
+            width: 0.7,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: ObsidianColors.primary.withAlpha(isDark ? 105 : 90),
+              blurRadius: 14,
+              offset: Offset(0, isDark ? 0 : 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: const Icon(
+              Icons.arrow_upward_rounded,
+              size: 20,
+              color: Colors.white,
+            ),
           ),
         ),
       ),
@@ -55,13 +96,13 @@ class StopButton extends StatelessWidget {
     final theme = Theme.of(context);
 
     return SizedBox(
-      width: 38,
-      height: 38,
+      width: 40,
+      height: 40,
       child: Material(
         color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(11),
+        shape: const CircleBorder(),
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          customBorder: const CircleBorder(),
           onTap: onPressed,
           child: Icon(
             Icons.stop_rounded,
@@ -97,19 +138,19 @@ class RecordButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    Color backgroundColor;
+    final bool isDefaultIdle = !isRecording;
+    Color? solidColor;
     if (isRecording && isCancelling) {
-      backgroundColor = theme.colorScheme.surfaceContainerHighest;
+      solidColor = theme.colorScheme.surfaceContainerHighest;
     } else if (isRecording) {
-      backgroundColor = theme.colorScheme.error;
-    } else {
-      backgroundColor = theme.colorScheme.primary;
+      solidColor = theme.colorScheme.error;
     }
 
     final iconColor = isRecording && isCancelling
         ? theme.colorScheme.onErrorContainer
-        : theme.colorScheme.onPrimary;
+        : Colors.white;
 
     return GestureDetector(
       onLongPressStart: onLongPressStart,
@@ -119,11 +160,41 @@ class RecordButton extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        width: 38,
-        height: 38,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(11),
+          shape: BoxShape.circle,
+          color: solidColor,
+          gradient: isDefaultIdle
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: isDark
+                      ? const [
+                          ObsidianColors.primaryGradTop,
+                          ObsidianColors.primary,
+                        ]
+                      : const [
+                          ObsidianColors.primaryGradTop,
+                          ObsidianColors.primaryDeep,
+                        ],
+                )
+              : null,
+          border: isDefaultIdle
+              ? Border.all(
+                  color: Colors.white.withAlpha(isDark ? 90 : 50),
+                  width: 0.7,
+                )
+              : null,
+          boxShadow: isDefaultIdle
+              ? [
+                  BoxShadow(
+                    color: ObsidianColors.primary.withAlpha(isDark ? 105 : 90),
+                    blurRadius: 14,
+                    offset: Offset(0, isDark ? 0 : 4),
+                  ),
+                ]
+              : null,
         ),
         child: Icon(
           isRecording && isCancelling
@@ -154,13 +225,17 @@ class AttachmentButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final iconColor = isDark
+        ? const Color(0xFFB8B8C6)
+        : const Color(0xFF5C5C70);
 
     return PopupMenuButton<_AttachmentType>(
       enabled: !isDisabled,
       tooltip: 'Прикрепить',
       position: PopupMenuPosition.over,
       offset: const Offset(0, -110),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       padding: EdgeInsets.zero,
       child: SizedBox(
         width: 36,
@@ -168,9 +243,7 @@ class AttachmentButton extends StatelessWidget {
         child: Icon(
           Icons.add_rounded,
           size: 23,
-          color: isDisabled
-              ? theme.colorScheme.onSurfaceVariant.withAlpha(90)
-              : theme.colorScheme.onSurfaceVariant,
+          color: isDisabled ? iconColor.withAlpha(90) : iconColor,
         ),
       ),
       onSelected: (type) {

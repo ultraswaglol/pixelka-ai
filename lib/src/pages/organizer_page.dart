@@ -1,5 +1,6 @@
 import 'package:ai_chat/src/data/services/notification_service.dart';
 import 'package:ai_chat/src/data/services/organizer_service.dart';
+import 'package:ai_chat/src/widgets/obsidian_surface.dart';
 import 'package:ai_chat/src/widgets/responsive_center.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +38,12 @@ class _OrganizerPageState extends State<OrganizerPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+    final activeTabColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
+    final indicatorColor =
+        isDark ? ObsidianColors.primaryGradTop : ObsidianColors.primary;
 
     return Scaffold(
       appBar: AppBar(
@@ -54,13 +60,14 @@ class _OrganizerPageState extends State<OrganizerPage>
             children: [
               TabBar(
                 controller: _tabController,
-                indicatorColor: theme.colorScheme.primary,
-                indicatorWeight: 2.5,
-                labelColor: theme.colorScheme.primary,
+                indicatorColor: indicatorColor,
+                indicatorWeight: 2.2,
+                dividerColor: Colors.transparent,
+                labelColor: activeTabColor,
                 unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
                 labelStyle: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: 13.8,
                 ),
                 tabs: [
                   Tab(
@@ -88,7 +95,8 @@ class _OrganizerPageState extends State<OrganizerPage>
               ),
               Container(
                 height: 1,
-                color: theme.dividerColor.withAlpha(110),
+                color:
+                    isDark ? const Color(0x1AFFFFFF) : const Color(0x1418182A),
               ),
             ],
           ),
@@ -351,7 +359,7 @@ class _ListsTabState extends State<_ListsTab>
           height: 54,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             children: [
               ..._listNames.map((name) {
                 final selected = name == _selectedList;
@@ -361,32 +369,103 @@ class _ListsTabState extends State<_ListsTab>
                     : _capitalize(name);
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(label),
-                    selected: selected,
-                    showCheckmark: false,
-                    onSelected: (_) => _selectList(name),
-                    selectedColor: theme.colorScheme.primary.withAlpha(36),
-                    labelStyle: TextStyle(
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
-                    ),
-                    side: BorderSide(
-                      color: selected
-                          ? theme.colorScheme.primary.withAlpha(180)
-                          : theme.dividerColor.withAlpha(160),
+                  child: GestureDetector(
+                    onTap: () => _selectList(name),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: selected
+                            ? (isDark
+                                ? null
+                                : ObsidianColors.primary.withAlpha(23))
+                            : (isDark ? Colors.black : Colors.white),
+                        gradient: (selected && isDark)
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x2E7C4DFF),
+                                  Color(0x0A7C4DFF),
+                                  Color(0xFF000000),
+                                ],
+                              )
+                            : null,
+                        border: Border.all(
+                          color: selected
+                              ? (isDark
+                                  ? ObsidianColors.lavender.withAlpha(190)
+                                  : ObsidianColors.primary.withAlpha(175))
+                              : (isDark
+                                  ? const Color(0x29FFFFFF)
+                                  : const Color(0x2418182A)),
+                          width: selected ? 1.15 : 1.0,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected
+                              ? (isDark
+                                  ? Colors.white
+                                  : ObsidianColors.primaryDeep)
+                              : (isDark
+                                  ? const Color(0xFF9E9EAE)
+                                  : const Color(0xFF5C5C70)),
+                        ),
+                      ),
                     ),
                   ),
                 );
               }),
-              ActionChip(
-                avatar: const Icon(Icons.add_rounded, size: 17),
-                label: const Text('Новый'),
-                onPressed: _showNewListDialog,
-                side: BorderSide(color: theme.dividerColor.withAlpha(160)),
+              GestureDetector(
+                onTap: _showNewListDialog,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    color: isDark ? Colors.black : Colors.white,
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0x29FFFFFF)
+                          : const Color(0x2418182A),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.add_rounded,
+                        size: 16,
+                        color: isDark
+                            ? const Color(0xFF9E9EAE)
+                            : const Color(0xFF5C5C70),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Новый',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: isDark
+                              ? const Color(0xFF9E9EAE)
+                              : const Color(0xFF5C5C70),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -394,7 +473,7 @@ class _ListsTabState extends State<_ListsTab>
 
         // Быстрое добавление пункта
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+          padding: const EdgeInsets.fromLTRB(14, 2, 14, 12),
           child: Row(
             children: [
               Expanded(
@@ -404,35 +483,33 @@ class _ListsTabState extends State<_ListsTab>
                   onSubmitted: (_) => _addItem(),
                   decoration: InputDecoration(
                     hintText: 'Добавить в «${_capitalize(_selectedList)}»...',
+                    isDense: true,
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
+                      horizontal: 16,
+                      vertical: 10,
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _isAdding ? null : _addItem,
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(48, 48),
+              SizedBox(
+                width: 42,
+                height: 42,
+                child: ObsidianPrimaryButton(
+                  onPressed: _isAdding ? null : _addItem,
                   padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  child: _isAdding
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.add_rounded, size: 22),
                 ),
-                child: _isAdding
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.add_rounded, size: 24),
               ),
             ],
           ),
@@ -496,28 +573,30 @@ class _ListsTabState extends State<_ListsTab>
                                 );
                               }
                               final item = _items[index];
-                              return Container(
+                              return ObsidianSurface(
+                                variant: ObsidianVariant.neutral,
+                                borderRadius: BorderRadius.circular(16),
                                 margin: const EdgeInsets.only(bottom: 8),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF111116)
-                                      : theme.colorScheme.surface,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: theme.dividerColor
-                                        .withAlpha(isDark ? 150 : 185),
-                                  ),
-                                ),
+                                opacity: item.done ? 0.58 : 1.0,
                                 child: ListTile(
+                                  dense: true,
+                                  visualDensity:
+                                      const VisualDensity(vertical: -2),
                                   contentPadding: const EdgeInsets.only(
                                     left: 6,
-                                    right: 6,
-                                    top: 2,
-                                    bottom: 2,
+                                    right: 4,
+                                    top: 1,
+                                    bottom: 1,
                                   ),
                                   leading: Checkbox(
                                     value: item.done,
                                     activeColor: theme.colorScheme.primary,
+                                    side: BorderSide(
+                                      color: isDark
+                                          ? const Color(0x7AFFFFFF)
+                                          : const Color(0x5718182A),
+                                      width: 1.6,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(5),
                                     ),
@@ -538,7 +617,9 @@ class _ListsTabState extends State<_ListsTab>
                                     icon: Icon(
                                       Icons.delete_outline_rounded,
                                       size: 20,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                      color: isDark
+                                          ? const Color(0xFF6E6E7C)
+                                          : const Color(0xFF9696A8),
                                     ),
                                     tooltip: 'Удалить',
                                     onPressed: () => _removeItem(item),
@@ -643,6 +724,7 @@ class _RemindersTabState extends State<_RemindersTab>
         builder: (ctx, setDialogState) => AlertDialog(
           title: const Text('Новое напоминание'),
           content: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -814,19 +896,27 @@ class _RemindersTabState extends State<_RemindersTab>
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF111116) : theme.colorScheme.surface;
-    final borderCol = theme.dividerColor.withAlpha(isDark ? 150 : 185);
     final now = DateTime.now();
+    final timeAccentColor =
+        isDark ? ObsidianColors.lavender : ObsidianColors.primaryDeep;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'add_reminder_fab',
+      floatingActionButton: ObsidianPrimaryButton(
         onPressed: _showCreateReminderDialog,
-        backgroundColor: theme.colorScheme.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_alert_rounded),
-        label: const Text('Напоминание'),
+        borderRadius: BorderRadius.circular(999),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.add_alert_rounded, size: 19),
+            SizedBox(width: 8),
+            Text(
+              'Напоминание',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+          ],
+        ),
       ),
       body: Column(
         children: [
@@ -917,36 +1007,55 @@ class _RemindersTabState extends State<_RemindersTab>
                                 final recText =
                                     _formatRecurrence(item.recurrenceRule);
 
-                                return Container(
+                                final isAccentCard =
+                                    !isPast && item.isRecurring;
+
+                                return ObsidianSurface(
+                                  variant: isAccentCard
+                                      ? ObsidianVariant.accent
+                                      : ObsidianVariant.neutral,
+                                  borderRadius: BorderRadius.circular(16),
                                   margin: const EdgeInsets.only(bottom: 8),
-                                  decoration: BoxDecoration(
-                                    color: cardBg,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: isPast
-                                          ? theme.dividerColor.withAlpha(110)
-                                          : borderCol,
-                                    ),
-                                  ),
+                                  opacity: isPast ? 0.6 : 1.0,
                                   child: ListTile(
+                                    dense: true,
+                                    visualDensity:
+                                        const VisualDensity(vertical: -1),
                                     contentPadding: const EdgeInsets.fromLTRB(
-                                        14, 6, 6, 6),
-                                    leading: CircleAvatar(
-                                      radius: 20,
-                                      backgroundColor: isPast
-                                          ? theme.colorScheme
-                                              .surfaceContainerHighest
-                                          : theme.colorScheme.primary
-                                              .withAlpha(28),
+                                        12, 4, 6, 4),
+                                    leading: Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: isDark
+                                            ? Colors.black
+                                            : (isAccentCard
+                                                ? ObsidianColors.primary
+                                                    .withAlpha(24)
+                                                : const Color(0xFFF3F4F9)),
+                                        border: isDark
+                                            ? Border.all(
+                                                color: isAccentCard
+                                                    ? ObsidianColors.lavender
+                                                        .withAlpha(140)
+                                                    : const Color(0x33FFFFFF),
+                                              )
+                                            : null,
+                                      ),
                                       child: Icon(
                                         item.isRecurring
                                             ? Icons.repeat_rounded
                                             : Icons
                                                 .notifications_active_outlined,
-                                        size: 20,
+                                        size: 19,
                                         color: isPast
                                             ? theme.colorScheme.onSurfaceVariant
-                                            : theme.colorScheme.primary,
+                                            : (isAccentCard
+                                                ? timeAccentColor
+                                                : (isDark
+                                                    ? const Color(0xFFB4B4C2)
+                                                    : const Color(0xFF5C5C70))),
                                       ),
                                     ),
                                     title: Text(
@@ -973,7 +1082,7 @@ class _RemindersTabState extends State<_RemindersTab>
                                           color: isPast
                                               ? theme
                                                   .colorScheme.onSurfaceVariant
-                                              : theme.colorScheme.primary,
+                                              : timeAccentColor,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),

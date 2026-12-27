@@ -73,15 +73,45 @@ class _LegalAndAccountCardState extends State<LegalAndAccountCard> {
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            icon: const Icon(Icons.description_outlined, size: 19),
+            icon: const Icon(Icons.description_outlined, size: 18),
             label: const Text('Пользовательское соглашение'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(42),
+              backgroundColor: theme.brightness == Brightness.dark
+                  ? Colors.black
+                  : Colors.white,
+              side: BorderSide(
+                color: theme.brightness == Brightness.dark
+                    ? const Color(0x28FFFFFF)
+                    : const Color(0x2018182A),
+                width: 0.9,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15.0),
+              ),
+            ),
             onPressed: () =>
                 LegalDocumentPage.show(context, LegalDocumentType.terms),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            icon: const Icon(Icons.privacy_tip_outlined, size: 19),
+            icon: const Icon(Icons.privacy_tip_outlined, size: 18),
             label: const Text('Политика конфиденциальности'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(42),
+              backgroundColor: theme.brightness == Brightness.dark
+                  ? Colors.black
+                  : Colors.white,
+              side: BorderSide(
+                color: theme.brightness == Brightness.dark
+                    ? const Color(0x28FFFFFF)
+                    : const Color(0x2018182A),
+                width: 0.9,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15.0),
+              ),
+            ),
             onPressed: () =>
                 LegalDocumentPage.show(context, LegalDocumentType.privacy),
           ),
@@ -89,24 +119,27 @@ class _LegalAndAccountCardState extends State<LegalAndAccountCard> {
           OutlinedButton.icon(
             icon: _deleting
                 ? SizedBox(
-                    width: 18,
-                    height: 18,
+                    width: 17,
+                    height: 17,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
                       color: errorColor,
                     ),
                   )
-                : Icon(Icons.delete_forever_rounded, size: 20, color: errorColor),
+                : Icon(Icons.delete_forever_rounded, size: 19, color: errorColor),
             label: Text(
               _deleting ? 'Удаление...' : 'Удалить аккаунт и данные',
               style: TextStyle(color: errorColor),
             ),
             onPressed: _deleting ? null : _confirmAndDelete,
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(46),
-              side: BorderSide(color: errorColor.withAlpha(150), width: 1),
+              minimumSize: const Size.fromHeight(42),
+              backgroundColor: theme.brightness == Brightness.dark
+                  ? Colors.black
+                  : Colors.white,
+              side: BorderSide(color: errorColor.withAlpha(150), width: 0.9),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.0),
+                borderRadius: BorderRadius.circular(15.0),
               ),
             ),
           ),
