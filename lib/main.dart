@@ -84,10 +84,6 @@ Future<void> main() async {
 
     await initializeDateFormatting();
 
-    if (isMobile) {
-      await AnalyticsService.instance.initialize();
-    }
-
     try {
       await Hive.initFlutter();
       Hive.registerAdapter(ChatSessionAdapter());
@@ -97,11 +93,11 @@ Future<void> main() async {
       debugPrint("🔴 CRITICAL HIVE ERROR: $e");
     }
 
-    if (isMobile) {
-      await PixelkaAdManager.instance.initialize();
-    }
+    runApp(const MyApp());
 
     if (isMobile) {
+      unawaited(AnalyticsService.instance.initialize());
+      unawaited(PixelkaAdManager.instance.initialize());
       CrossPromoClient.instance.initialize(
         CrossPromoConfig(
           supabaseUrl: 'https://ibdjlrqwifkizeysfbao.supabase.co',
@@ -111,22 +107,18 @@ Future<void> main() async {
           store: PromoStore.fromEnvironment(fallback: PromoStore.rustore),
         ),
       );
+      unawaited(() async {
+        try {
+          final notificationService = NotificationService();
+          await notificationService.init();
+          await notificationService.scheduleInactivityNotification();
+          await PushService().init();
+          debugPrint("🟢 Notifications & Push initialized");
+        } catch (e) {
+          debugPrint("🔴 Notification Init Failed: $e");
+        }
+      }());
     }
-
-    if (isMobile) {
-      try {
-        final notificationService = NotificationService();
-        await notificationService.init();
-
-        await notificationService.scheduleInactivityNotification();
-        await PushService().init();
-        debugPrint("🟢 Notifications & Push initialized");
-      } catch (e) {
-        debugPrint("🔴 Notification Init Failed: $e");
-      }
-    }
-
-    runApp(const MyApp());
   }, (Object error, StackTrace stack) {
     debugPrint("🔴 ASYNC ERROR CAUGHT: $error");
     debugPrint("🔴 STACK TRACE: $stack");
