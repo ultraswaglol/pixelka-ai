@@ -531,8 +531,13 @@ async def _try_fast_path(
         # Escalate to cloud LLM if the 270M router hallucinated words not in user_text
         if not _reminder_text_is_grounded(text, user_text):
             return None
-        # Preserve original preposition/phrase when recurrence exists and when lacks it
-        when_utc = parse_reminder_when(when or user_text or "через 1 час", tz_offset_minutes=tz_offset_minutes)
+        # Prefer deterministic relative offset directly from user_text over 270M's hallucinated 'when'
+        try:
+            from backend.time_parser import _extract_relative_delta
+        except ImportError:
+            from time_parser import _extract_relative_delta
+        when_source = user_text if _extract_relative_delta(user_text.lower()) is not None else (when or user_text or "через 1 час")
+        when_utc = parse_reminder_when(when_source, tz_offset_minutes=tz_offset_minutes)
         rid = db.create_reminder(
             account_id,
             text,
