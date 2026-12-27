@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'profile/delete_account_card.dart';
 import 'profile/memory_card.dart';
+import 'profile/quota_card.dart';
 import 'profile/settings_card.dart';
 import 'profile/telegram_cards.dart';
 import 'profile/user_id_card.dart';
@@ -24,6 +25,8 @@ class ProfilePage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16.0),
           children: const [
+            QuotaCard(),
+            SizedBox(height: 16),
             SettingsCard(),
             SizedBox(height: 16),
             MemoryCard(),

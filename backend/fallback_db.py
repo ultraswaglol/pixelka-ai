@@ -12,7 +12,25 @@ from __future__ import annotations
 import threading
 import uuid
 from collections import OrderedDict
+from datetime import date
 from typing import Any, Optional
+
+try:
+    from backend.quota import (
+        AD_REWARD_BONUS,
+        DAILY_REQUEST_LIMIT,
+        IMAGE_REQUEST_COST,
+        build_quota_payload,
+        utc_today,
+    )
+except ImportError:
+    from quota import (
+        AD_REWARD_BONUS,
+        DAILY_REQUEST_LIMIT,
+        IMAGE_REQUEST_COST,
+        build_quota_payload,
+        utc_today,
+    )
 
 _FALLBACK_NS = uuid.UUID("6f8d4e9a-3c2b-4a71-9e10-5b8d2c1a9f04")
 
@@ -25,9 +43,14 @@ class FallbackInMemoryDB:
         self._max_threads = max(20, max_threads)
         self._max_messages_per_thread = max(8, max_messages_per_thread)
         self._threads: OrderedDict[tuple[str, str], list[dict[str, str]]] = OrderedDict()
+        # account_id -> (reset_date, used_today, bonus_today)
+        self._quotas: OrderedDict[str, tuple[date, int, int]] = OrderedDict()
 
     def ping(self) -> bool:
         return True
+
+    def ensure_quota_schema(self) -> None:
+        return None
 
     def ensure_device_account(self, device_id: str) -> dict[str, Any]:
         clean = (device_id or "anonymous").strip()
@@ -65,8 +88,101 @@ class FallbackInMemoryDB:
     ) -> dict[str, Any]:
         return {"ok": False, "fallback": True}
 
-    def add_ad_reward(self, account_id: str, bonus_requests: int = 5) -> dict[str, Any]:
-        return {"ok": True, "fallback": True, "bonus_requests": bonus_requests}
+    def _get_quota_state_locked(self, account_id: str, today: date) -> tuple[int, int]:
+        entry = self._quotas.get(account_id)
+        if not entry or entry[0] < today:
+            self._quotas[account_id] = (today, 0, 0)
+            self._quotas.move_to_end(account_id)
+            while len(self._quotas) > 2000:
+                self._quotas.popitem(last=False)
+            return 0, 0
+        self._quotas.move_to_end(account_id)
+        return entry[1], entry[2]
+
+    def get_daily_quota(
+        self,
+        account_id: str,
+        *,
+        daily_limit: int = DAILY_REQUEST_LIMIT,
+        image_cost: int = IMAGE_REQUEST_COST,
+        reward_bonus: int = AD_REWARD_BONUS,
+    ) -> dict[str, Any]:
+        today = utc_today()
+        with self._lock:
+            used_today, bonus_today = self._get_quota_state_locked(account_id, today)
+        return build_quota_payload(
+            used_today=used_today,
+            bonus_today=bonus_today,
+            daily_limit=daily_limit,
+            image_cost=image_cost,
+            reward_bonus=reward_bonus,
+            today=today,
+        )
+
+    def consume_daily_quota(
+        self,
+        account_id: str,
+        *,
+        cost: int = 1,
+        daily_limit: int = DAILY_REQUEST_LIMIT,
+        image_cost: int = IMAGE_REQUEST_COST,
+        reward_bonus: int = AD_REWARD_BONUS,
+    ) -> tuple[bool, dict[str, Any]]:
+        cost = max(0, int(cost))
+        today = utc_today()
+        with self._lock:
+            used_today, bonus_today = self._get_quota_state_locked(account_id, today)
+            total_limit = max(0, int(daily_limit)) + bonus_today
+            remaining = max(0, total_limit - used_today)
+            if remaining < cost:
+                return False, build_quota_payload(
+                    used_today=used_today,
+                    bonus_today=bonus_today,
+                    daily_limit=daily_limit,
+                    image_cost=image_cost,
+                    reward_bonus=reward_bonus,
+                    today=today,
+                )
+            new_used = used_today + cost
+            self._quotas[account_id] = (today, new_used, bonus_today)
+        return True, build_quota_payload(
+            used_today=new_used,
+            bonus_today=bonus_today,
+            daily_limit=daily_limit,
+            image_cost=image_cost,
+            reward_bonus=reward_bonus,
+            today=today,
+        )
+
+    def add_ad_reward(
+        self,
+        account_id: str,
+        bonus_requests: int = AD_REWARD_BONUS,
+        *,
+        daily_limit: int = DAILY_REQUEST_LIMIT,
+        image_cost: int = IMAGE_REQUEST_COST,
+        reward_bonus: int = AD_REWARD_BONUS,
+    ) -> dict[str, Any]:
+        bonus_requests = max(1, int(bonus_requests))
+        today = utc_today()
+        with self._lock:
+            used_today, bonus_today = self._get_quota_state_locked(account_id, today)
+            bonus_today += bonus_requests
+            self._quotas[account_id] = (today, used_today, bonus_today)
+        quota = build_quota_payload(
+            used_today=used_today,
+            bonus_today=bonus_today,
+            daily_limit=daily_limit,
+            image_cost=image_cost,
+            reward_bonus=reward_bonus,
+            today=today,
+        )
+        return {
+            "ok": True,
+            "fallback": True,
+            "bonus_requests": bonus_requests,
+            "quota": quota,
+        }
 
     # -------------------- Ephemeral Bounded History --------------------
 

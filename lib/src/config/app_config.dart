@@ -182,6 +182,11 @@ class AppConfig {
     return _val(fromEnv, 'N8N_AD_REWARD_URL', _deriveFromChat('/ad_reward'));
   }
 
+  static String get quotaUrl => _deriveFromChat('/quota');
+
+  static bool get adsEnabled =>
+      const bool.fromEnvironment('ENABLE_ADS', defaultValue: true);
+
   static String get appMetricaKey {
     const fromEnv = String.fromEnvironment('APPMETRICA_API_KEY');
     return _val(fromEnv, 'APPMETRICA_API_KEY', '');

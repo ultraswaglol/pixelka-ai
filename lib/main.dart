@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'package:ai_chat/src/config/app_config.dart';
-import 'package:ai_chat/src/data/services/ads/ad_service.dart';
+import 'package:ai_chat/src/data/services/ads/pixelka_ad_manager.dart';
+import 'package:ai_chat/src/data/services/analytics_service.dart';
 import 'package:ai_chat/src/data/services/notification_service.dart';
 import 'package:ai_chat/src/data/services/push_service.dart';
-import 'package:appmetrica_plugin/appmetrica_plugin.dart';
+import 'package:ai_chat/src/data/services/quota_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -84,25 +84,20 @@ Future<void> main() async {
     await initializeDateFormatting();
 
     if (isMobile) {
-      try {
-        final appMetricaKey = AppConfig.appMetricaKey;
-        if (appMetricaKey.isNotEmpty && appMetricaKey != 'URL_NOT_FOUND') {
-          await AppMetrica.activate(AppMetricaConfig(appMetricaKey));
-          await AppMetrica.reportEvent('app_open');
-        } else {
-          debugPrint("⚠️ AppMetrica API Key is missing in .env");
-        }
-      } catch (e) {
-        debugPrint("🔴 AppMetrica Init Failed: $e");
-      }
+      await AnalyticsService.instance.initialize();
     }
 
-    if (kIsWeb || isMobile) {
-      try {
-        await YandexAds.initialize();
-      } catch (e) {
-        debugPrint("Mobile Ads Init Failed: $e");
-      }
+    try {
+      await Hive.initFlutter();
+      Hive.registerAdapter(ChatSessionAdapter());
+      Hive.registerAdapter(ChatMessageAdapter());
+      Hive.registerAdapter(MessageTypeAdapter());
+    } catch (e) {
+      debugPrint("🔴 CRITICAL HIVE ERROR: $e");
+    }
+
+    if (isMobile) {
+      await PixelkaAdManager.instance.initialize();
     }
 
     if (isMobile) {
@@ -116,15 +111,6 @@ Future<void> main() async {
       } catch (e) {
         debugPrint("🔴 Notification Init Failed: $e");
       }
-    }
-
-    try {
-      await Hive.initFlutter();
-      Hive.registerAdapter(ChatSessionAdapter());
-      Hive.registerAdapter(ChatMessageAdapter());
-      Hive.registerAdapter(MessageTypeAdapter());
-    } catch (e) {
-      debugPrint("🔴 CRITICAL HIVE ERROR: $e");
     }
 
     runApp(const MyApp());
@@ -144,22 +130,24 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthService()),
         Provider(create: (_) => SttService()),
         ChangeNotifierProvider(create: (_) => SettingsService()),
+        ChangeNotifierProvider(create: (_) => QuotaService()),
         ChangeNotifierProxyProvider<AuthService, ChatSessionService>(
           create: (context) => ChatSessionService(context.read<AuthService>()),
           update: (context, auth, prev) => prev!,
         ),
-        ChangeNotifierProxyProvider3<ChatSessionService, SttService,
-            SettingsService, ChatMessageService>(
+        ChangeNotifierProxyProvider4<ChatSessionService, SttService,
+            SettingsService, QuotaService, ChatMessageService>(
           create: (context) => ChatMessageService(
             context.read<ChatSessionService>(),
             context.read<SttService>(),
             context.read<SettingsService>(),
+            context.read<QuotaService>(),
           ),
-          update: (context, session, stt, settings, prev) {
+          update: (context, session, stt, settings, quota, prev) {
             if (prev == null) {
-              return ChatMessageService(session, stt, settings);
+              return ChatMessageService(session, stt, settings, quota);
             }
-            prev.updateDependencies(session, stt, settings);
+            prev.updateDependencies(session, stt, settings, quota);
             return prev;
           },
         ),

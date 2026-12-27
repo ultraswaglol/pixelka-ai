@@ -1026,6 +1026,8 @@ async def run_agent_stream(
                 gateway_headers=gateway_headers,
                 public_base_url=public_base_url,
                 account_id=account_id,
+                db=db,
+                platform=norm_platform,
             )
             if img_res.get("ok"):
                 yield _sse(

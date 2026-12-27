@@ -5,6 +5,8 @@ class YandexAds {
   static Future<void> initialize() async {
     debugPrint("STUB: YandexAds.initialize() called. Skipping.");
   }
+
+  static Future<void> setUserConsent(bool consent) async {}
 }
 
 class AdRequest {
@@ -21,6 +23,7 @@ class AdRequestError implements Exception {
 class ImpressionData {
   final String? data;
   const ImpressionData({this.data});
+  String? getRawData() => data;
 }
 
 class Reward {
@@ -46,11 +49,18 @@ class RewardedAd {
 }
 
 class RewardedAdEventListener {
+  final Function()? onAdShown;
   final Function()? onAdDismissed;
   final Function(dynamic)? onAdFailedToShow;
   final Function(dynamic)? onRewarded;
-  const RewardedAdEventListener(
-      {this.onAdDismissed, this.onAdFailedToShow, this.onRewarded});
+  final Function(ImpressionData)? onAdImpression;
+  const RewardedAdEventListener({
+    this.onAdShown,
+    this.onAdDismissed,
+    this.onAdFailedToShow,
+    this.onRewarded,
+    this.onAdImpression,
+  });
 }
 
 class AppOpenAdLoader {
@@ -93,10 +103,16 @@ class InterstitialAd {
 }
 
 class InterstitialAdEventListener {
+  final Function()? onAdShown;
   final Function()? onAdDismissed;
   final Function(dynamic)? onAdFailedToShow;
-  const InterstitialAdEventListener(
-      {this.onAdDismissed, this.onAdFailedToShow});
+  final Function(ImpressionData)? onAdImpression;
+  const InterstitialAdEventListener({
+    this.onAdShown,
+    this.onAdDismissed,
+    this.onAdFailedToShow,
+    this.onAdImpression,
+  });
 }
 
 class BannerAd {

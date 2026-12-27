@@ -13,17 +13,51 @@ from typing import Any, Optional
 import psycopg
 from psycopg.rows import dict_row
 
+try:
+    from backend.quota import (
+        AD_REWARD_BONUS,
+        DAILY_REQUEST_LIMIT,
+        IMAGE_REQUEST_COST,
+        build_quota_payload,
+        utc_today,
+    )
+except ImportError:
+    from quota import (
+        AD_REWARD_BONUS,
+        DAILY_REQUEST_LIMIT,
+        IMAGE_REQUEST_COST,
+        build_quota_payload,
+        utc_today,
+    )
+
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip().replace("postgresql+asyncpg://", "postgresql://")
 
 
 class UnifiedPostgresDB:
     def __init__(self, dsn: str = DATABASE_URL) -> None:
         self.dsn = dsn
+        self._quota_schema_ready = False
 
     def _connect(self) -> psycopg.Connection:
         if not self.dsn:
             raise RuntimeError("DATABASE_URL environment variable is required")
         return psycopg.connect(self.dsn, row_factory=dict_row, connect_timeout=5)
+
+    def ensure_quota_schema(self) -> None:
+        if self._quota_schema_ready or not self.dsn:
+            return
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    ALTER TABLE pixelka_accounts
+                        ADD COLUMN IF NOT EXISTS daily_requests_used INTEGER NOT NULL DEFAULT 0,
+                        ADD COLUMN IF NOT EXISTS daily_bonus_requests INTEGER NOT NULL DEFAULT 0,
+                        ADD COLUMN IF NOT EXISTS daily_reset_date DATE NOT NULL DEFAULT (NOW() AT TIME ZONE 'utc')::date
+                    """
+                )
+            conn.commit()
+        self._quota_schema_ready = True
 
     def ping(self) -> bool:
         try:
@@ -301,21 +335,229 @@ class UnifiedPostgresDB:
         acc = self.get_account(account_id)
         return int(acc["requests_used"]) if acc else 0
 
-    def add_ad_reward(self, account_id: str, bonus_requests: int = 5) -> dict[str, Any]:
+    def get_daily_quota(
+        self,
+        account_id: str,
+        *,
+        daily_limit: int = DAILY_REQUEST_LIMIT,
+        image_cost: int = IMAGE_REQUEST_COST,
+        reward_bonus: int = AD_REWARD_BONUS,
+    ) -> dict[str, Any]:
+        self.ensure_quota_schema()
+        today = utc_today()
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    UPDATE pixelka_accounts
-                    SET requests_used = GREATEST(0, requests_used - %s), updated_at = (NOW() AT TIME ZONE 'utc')
+                    SELECT daily_requests_used, daily_bonus_requests, daily_reset_date
+                    FROM pixelka_accounts
                     WHERE id = %s::uuid
-                    RETURNING requests_used
                     """,
-                    (bonus_requests, account_id),
+                    (account_id,),
                 )
                 row = cur.fetchone()
+                if not row:
+                    return build_quota_payload(
+                        used_today=0,
+                        bonus_today=0,
+                        daily_limit=daily_limit,
+                        image_cost=image_cost,
+                        reward_bonus=reward_bonus,
+                        today=today,
+                    )
+                reset_date = row.get("daily_reset_date")
+                if reset_date is None or reset_date < today:
+                    cur.execute(
+                        """
+                        UPDATE pixelka_accounts
+                        SET daily_requests_used = 0,
+                            daily_bonus_requests = 0,
+                            daily_reset_date = %s,
+                            updated_at = (NOW() AT TIME ZONE 'utc')
+                        WHERE id = %s::uuid
+                        """,
+                        (today, account_id),
+                    )
+                    conn.commit()
+                    used_today = 0
+                    bonus_today = 0
+                else:
+                    used_today = int(row.get("daily_requests_used") or 0)
+                    bonus_today = int(row.get("daily_bonus_requests") or 0)
+        return build_quota_payload(
+            used_today=used_today,
+            bonus_today=bonus_today,
+            daily_limit=daily_limit,
+            image_cost=image_cost,
+            reward_bonus=reward_bonus,
+            today=today,
+        )
+
+    def consume_daily_quota(
+        self,
+        account_id: str,
+        *,
+        cost: int = 1,
+        daily_limit: int = DAILY_REQUEST_LIMIT,
+        image_cost: int = IMAGE_REQUEST_COST,
+        reward_bonus: int = AD_REWARD_BONUS,
+    ) -> tuple[bool, dict[str, Any]]:
+        self.ensure_quota_schema()
+        cost = max(0, int(cost))
+        today = utc_today()
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT daily_requests_used, daily_bonus_requests, daily_reset_date
+                    FROM pixelka_accounts
+                    WHERE id = %s::uuid
+                    FOR UPDATE
+                    """,
+                    (account_id,),
+                )
+                row = cur.fetchone()
+                if not row:
+                    return True, build_quota_payload(
+                        used_today=0,
+                        bonus_today=0,
+                        daily_limit=daily_limit,
+                        image_cost=image_cost,
+                        reward_bonus=reward_bonus,
+                        today=today,
+                    )
+
+                reset_date = row.get("daily_reset_date")
+                if reset_date is None or reset_date < today:
+                    used_today = 0
+                    bonus_today = 0
+                else:
+                    used_today = int(row.get("daily_requests_used") or 0)
+                    bonus_today = int(row.get("daily_bonus_requests") or 0)
+
+                total_limit = max(0, int(daily_limit)) + bonus_today
+                remaining = max(0, total_limit - used_today)
+                if remaining < cost:
+                    if reset_date is None or reset_date < today:
+                        cur.execute(
+                            """
+                            UPDATE pixelka_accounts
+                            SET daily_requests_used = 0,
+                                daily_bonus_requests = 0,
+                                daily_reset_date = %s,
+                                updated_at = (NOW() AT TIME ZONE 'utc')
+                            WHERE id = %s::uuid
+                            """,
+                            (today, account_id),
+                        )
+                        conn.commit()
+                    return False, build_quota_payload(
+                        used_today=used_today,
+                        bonus_today=bonus_today,
+                        daily_limit=daily_limit,
+                        image_cost=image_cost,
+                        reward_bonus=reward_bonus,
+                        today=today,
+                    )
+
+                new_used = used_today + cost
+                cur.execute(
+                    """
+                    UPDATE pixelka_accounts
+                    SET daily_requests_used = %s,
+                        daily_bonus_requests = %s,
+                        daily_reset_date = %s,
+                        updated_at = (NOW() AT TIME ZONE 'utc')
+                    WHERE id = %s::uuid
+                    """,
+                    (new_used, bonus_today, today, account_id),
+                )
             conn.commit()
-        return {"ok": True, "requests_used": int(row["requests_used"]) if row else 0}
+        return True, build_quota_payload(
+            used_today=new_used,
+            bonus_today=bonus_today,
+            daily_limit=daily_limit,
+            image_cost=image_cost,
+            reward_bonus=reward_bonus,
+            today=today,
+        )
+
+    def add_ad_reward(
+        self,
+        account_id: str,
+        bonus_requests: int = AD_REWARD_BONUS,
+        *,
+        daily_limit: int = DAILY_REQUEST_LIMIT,
+        image_cost: int = IMAGE_REQUEST_COST,
+        reward_bonus: int = AD_REWARD_BONUS,
+    ) -> dict[str, Any]:
+        self.ensure_quota_schema()
+        bonus_requests = max(1, int(bonus_requests))
+        today = utc_today()
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT daily_requests_used, daily_bonus_requests, daily_reset_date, requests_used
+                    FROM pixelka_accounts
+                    WHERE id = %s::uuid
+                    FOR UPDATE
+                    """,
+                    (account_id,),
+                )
+                row = cur.fetchone()
+                if not row:
+                    quota = build_quota_payload(
+                        used_today=0,
+                        bonus_today=bonus_requests,
+                        daily_limit=daily_limit,
+                        image_cost=image_cost,
+                        reward_bonus=reward_bonus,
+                        today=today,
+                    )
+                    return {
+                        "ok": True,
+                        "bonus_requests": bonus_requests,
+                        "requests_used": 0,
+                        "quota": quota,
+                    }
+
+                reset_date = row.get("daily_reset_date")
+                if reset_date is None or reset_date < today:
+                    used_today = 0
+                    bonus_today = bonus_requests
+                else:
+                    used_today = int(row.get("daily_requests_used") or 0)
+                    bonus_today = int(row.get("daily_bonus_requests") or 0) + bonus_requests
+
+                legacy_used = max(0, int(row.get("requests_used") or 0) - bonus_requests)
+                cur.execute(
+                    """
+                    UPDATE pixelka_accounts
+                    SET daily_requests_used = %s,
+                        daily_bonus_requests = %s,
+                        daily_reset_date = %s,
+                        requests_used = %s,
+                        updated_at = (NOW() AT TIME ZONE 'utc')
+                    WHERE id = %s::uuid
+                    """,
+                    (used_today, bonus_today, today, legacy_used, account_id),
+                )
+            conn.commit()
+        quota = build_quota_payload(
+            used_today=used_today,
+            bonus_today=bonus_today,
+            daily_limit=daily_limit,
+            image_cost=image_cost,
+            reward_bonus=reward_bonus,
+            today=today,
+        )
+        return {
+            "ok": True,
+            "bonus_requests": bonus_requests,
+            "requests_used": legacy_used,
+            "quota": quota,
+        }
 
     # -------------------- Messages & History --------------------
 

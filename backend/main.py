@@ -47,6 +47,12 @@ try:
     else:
         from backend.db_pg import UnifiedPostgresDB as _DBClass
     from backend.file_parser import extract_text_from_file
+    from backend.quota import (
+        AD_REWARD_BONUS,
+        DAILY_REQUEST_LIMIT,
+        IMAGE_REQUEST_COST,
+        should_enforce_quota,
+    )
     from backend.rag import (
         RAW_HISTORY_MAX_CHARS,
         RAW_HISTORY_WINDOW,
@@ -81,6 +87,12 @@ except ImportError:
     else:
         from db_pg import UnifiedPostgresDB as _DBClass
     from file_parser import extract_text_from_file
+    from quota import (
+        AD_REWARD_BONUS,
+        DAILY_REQUEST_LIMIT,
+        IMAGE_REQUEST_COST,
+        should_enforce_quota,
+    )
     from rag import (
         RAW_HISTORY_MAX_CHARS,
         RAW_HISTORY_WINDOW,
@@ -156,6 +168,30 @@ def _require_primary_db() -> None:
             detail=FALLBACK_DEGRADED_DETAIL,
             headers={"X-Pixelka-Mode": "fallback", "X-Pixelka-Degraded": "1"},
         )
+
+
+def _enforce_daily_quota(account_id: str, platform: str, cost: int = 1) -> dict[str, Any]:
+    if not should_enforce_quota(platform):
+        return db.get_daily_quota(account_id)
+    allowed, quota = db.consume_daily_quota(account_id, cost=cost)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "daily_limit_reached",
+                "message": "Дневной лимит запросов исчерпан. Посмотрите рекламу, чтобы получить дополнительные запросы.",
+                "quota": quota,
+            },
+        )
+    return quota
+
+
+@app.on_event("startup")
+async def _ensure_quota_schema_on_startup() -> None:
+    try:
+        db.ensure_quota_schema()
+    except Exception as exc:
+        print(f"[quota] schema check skipped on startup: {exc}")
 
 
 def _parse_client_history_json(raw: Optional[str]) -> Optional[list[dict[str, str]]]:
@@ -549,6 +585,7 @@ async def chat_stream(
 ) -> StreamingResponse:
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     platform = normalize_platform(req.platform)
+    _enforce_daily_quota(ctx["account_id"], platform, cost=1)
     messages, history = await _build_messages(
         ctx["account_id"],
         req.chatId,
@@ -589,6 +626,7 @@ async def chat_sync(
 ) -> dict[str, Any]:
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     platform = normalize_platform(req.platform)
+    _enforce_daily_quota(ctx["account_id"], platform, cost=1)
     messages, history = await _build_messages(
         ctx["account_id"],
         req.chatId,
@@ -697,6 +735,7 @@ async def chat_file_stream(
 ) -> StreamingResponse:
     ctx = resolve_auth_context(request, authorization, userId, db)
     norm_platform = normalize_platform(platform)
+    _enforce_daily_quota(ctx["account_id"], norm_platform, cost=1)
     file_bytes = await file.read()
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Пустой файл.")
@@ -772,6 +811,7 @@ async def vision_stream(
 ) -> StreamingResponse:
     ctx = resolve_auth_context(request, authorization, userId, db)
     norm_platform = normalize_platform(platform)
+    _enforce_daily_quota(ctx["account_id"], norm_platform, cost=1)
     image_bytes = await file.read()
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Пустой файл изображения.")
@@ -824,6 +864,7 @@ async def vision_sync(
 ) -> dict[str, str]:
     ctx = resolve_auth_context(request, authorization, userId, db)
     norm_platform = normalize_platform(platform)
+    _enforce_daily_quota(ctx["account_id"], norm_platform, cost=1)
     image_bytes = await file.read()
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Пустой файл изображения.")
@@ -1270,6 +1311,21 @@ async def increment_usage(
     return {"ok": True}
 
 
+@app.get("/api/v1/quota")
+async def get_quota(
+    request: Request,
+    userId: Optional[str] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    ctx = resolve_auth_context(request, authorization, userId, db)
+    return db.get_daily_quota(
+        ctx["account_id"],
+        daily_limit=DAILY_REQUEST_LIMIT,
+        image_cost=IMAGE_REQUEST_COST,
+        reward_bonus=AD_REWARD_BONUS,
+    )
+
+
 @app.post("/api/v1/ad_reward")
 async def ad_reward(
     req: AdRewardRequest,
@@ -1277,8 +1333,15 @@ async def ad_reward(
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
     ctx = resolve_auth_context(request, authorization, req.userId, db)
-    bonus = max(1, min(int(req.bonus or 5), 20))
-    return db.add_ad_reward(ctx["account_id"], bonus_requests=bonus)
+    rate_limiter.check(f"ad_reward:{ctx['account_id']}", limit=15, window_sec=3600)
+    bonus = max(1, min(int(req.bonus or AD_REWARD_BONUS), AD_REWARD_BONUS))
+    return db.add_ad_reward(
+        ctx["account_id"],
+        bonus_requests=bonus,
+        daily_limit=DAILY_REQUEST_LIMIT,
+        image_cost=IMAGE_REQUEST_COST,
+        reward_bonus=AD_REWARD_BONUS,
+    )
 
 
 @app.post("/api/v1/referral")

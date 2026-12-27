@@ -1,7 +1,3 @@
-import 'dart:math';
-import 'package:ai_chat/src/config/app_config.dart';
-import 'package:ai_chat/src/data/services/ads/ad_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -21,76 +17,10 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool _shouldShowConnectPage = true;
 
-  AppOpenAdLoader? _appOpenAdLoader;
-  AppOpenAd? _appOpenAd;
-  bool _isAdLoading = false;
-  bool _isAdLoaded = false;
-  bool _isAdShown = false;
-  final _random = Random();
-  bool _didTryToLoadAd = false;
-
   @override
   void initState() {
     super.initState();
     _checkIfSkippedTelegram();
-  }
-
-  Future<void> _loadAppOpenAd() async {
-    final isMobile = !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
-    if (!isMobile) return;
-
-    if (_random.nextInt(100) >= 50) {
-      debugPrint("[AppOpenAd] 50% chance not met, skipping ad.");
-      return;
-    }
-
-    final adUnitId = AppConfig.appOpenAdId;
-    if (adUnitId.isEmpty || adUnitId == 'URL_NOT_FOUND') {
-      return;
-    }
-
-    debugPrint("[AppOpenAd] Chance met. Creating loader...");
-    if (mounted) {
-      setState(() {
-        _isAdLoading = true;
-      });
-    }
-
-    _appOpenAdLoader = AppOpenAdLoader();
-
-    try {
-      final ad = await _appOpenAdLoader!.loadAd(
-        adRequest: AdRequest(adUnitId: adUnitId),
-      );
-      debugPrint("[AppOpenAd] Ad loaded successfully.");
-      if (mounted) {
-        setState(() {
-          _appOpenAd = ad;
-          _isAdLoaded = true;
-          _isAdLoading = false;
-        });
-      }
-    } on AdRequestError catch (error) {
-      debugPrint("[AppOpenAd] Failed to load ad: ${error.description}");
-      if (mounted) {
-        setState(() {
-          _isAdLoading = false;
-        });
-      }
-      _appOpenAdLoader?.destroy();
-      _appOpenAdLoader = null;
-    } catch (e) {
-      debugPrint("[AppOpenAd] Error starting loadAd: $e");
-      if (mounted) {
-        setState(() {
-          _isAdLoading = false;
-        });
-      }
-      _appOpenAdLoader?.destroy();
-      _appOpenAdLoader = null;
-    }
   }
 
   void _checkIfSkippedTelegram() async {
@@ -123,51 +53,6 @@ class _AuthGateState extends State<AuthGate> {
     return Consumer<AuthService>(
       builder: (context, authService, child) {
         if (authService.isLoading) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        if (!_didTryToLoadAd) {
-          _didTryToLoadAd = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              _loadAppOpenAd();
-            }
-          });
-        }
-
-        if (_isAdLoaded && !_isAdShown) {
-          _isAdShown = true;
-          debugPrint("[AppOpenAd] Auth ready. Ad loaded. Showing ad...");
-
-          _appOpenAd!.show();
-
-          _appOpenAd!.setAdEventListener(
-            eventListener: AppOpenAdEventListener(
-              onAdDismissed: () {
-                debugPrint("[AppOpenAd] Ad dismissed.");
-                _appOpenAd!.destroy();
-                _appOpenAd = null;
-                if (mounted) setState(() {});
-              },
-              onAdFailedToShow: (dynamic error) {
-                debugPrint(
-                    "[AppOpenAd] Ad failed to show: ${error.description}");
-                _appOpenAd!.destroy();
-                _appOpenAd = null;
-                if (mounted) setState(() {});
-              },
-            ),
-          );
-
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        if (_isAdLoading) {
-          debugPrint("[AppOpenAd] Auth ready, but ad is still loading...");
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );

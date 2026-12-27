@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/agent/client_tool_registry.dart';
-import 'package:ai_chat/src/config/app_config.dart';
-import 'package:ai_chat/src/data/services/ads/ad_service.dart';
+import 'package:ai_chat/src/data/services/ads/pixelka_ad_manager.dart';
+import 'package:ai_chat/src/data/services/quota_service.dart';
 import 'package:ai_chat/src/models/agent_event.dart';
 import 'package:ai_chat/src/providers/chat_session_service.dart';
 import 'package:ai_chat/src/utils/blob/blob_helper.dart';
@@ -200,6 +199,7 @@ class ChatMessageService extends ChangeNotifier {
   ChatSessionService _sessionService;
   SttService _sttService;
   SettingsService _settingsService;
+  QuotaService _quotaService;
 
   bool _isTyping = false;
   bool _isWaitingFirstToken = false;
@@ -212,35 +212,27 @@ class ChatMessageService extends ChangeNotifier {
   final ValueNotifier<Duration> typingDurationNotifier =
       ValueNotifier(Duration.zero);
 
-  final _random = Random();
-  late final String _interstitialAdUnitId;
-  InterstitialAdLoader? _interstitialAdLoader;
-
   bool get isTyping => _isTyping;
   bool get isWaitingFirstToken => _isWaitingFirstToken;
   String? get transcriptionStatus => _transcriptionStatus;
-
-  bool get _isMobile =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
 
   ChatMessageService(
     this._sessionService,
     this._sttService,
     this._settingsService,
-  ) {
-    _interstitialAdUnitId = AppConfig.interstitialAdId;
-  }
+    this._quotaService,
+  );
 
   void updateDependencies(
     ChatSessionService session,
     SttService stt,
     SettingsService settings,
+    QuotaService quota,
   ) {
     _sessionService = session;
     _sttService = stt;
     _settingsService = settings;
+    _quotaService = quota;
   }
 
   Future<ChatSession?> _ensureActiveChat(AppLocalizations l10n) async {
@@ -633,28 +625,12 @@ class ChatMessageService extends ChangeNotifier {
   }
 
   Future<void> _maybeShowInterstitialAd() async {
-    if (!_isMobile) return;
-
-    if (_random.nextInt(100) >= 14) {
-      return;
-    }
-    if (_interstitialAdUnitId.isEmpty ||
-        _interstitialAdUnitId == 'URL_NOT_FOUND') {
-      debugPrint('[ADS] Interstitial Ad Unit ID is missing config.');
-      return;
-    }
-
-    try {
-      _interstitialAdLoader ??= InterstitialAdLoader();
-      final ad = await _interstitialAdLoader!.loadAd(
-        adRequest: AdRequest(adUnitId: _interstitialAdUnitId),
-      );
-      await ad.show();
-    } on AdRequestError catch (error) {
-      debugPrint('[ADS] Failed: ${error.description}');
-    } catch (e) {
-      debugPrint('[ADS] Error loading interstitial: $e');
-    }
+    PixelkaAdManager.instance.onUserMessageSent();
+    unawaited(
+      PixelkaAdManager.instance.maybeShowInterstitial(
+        placement: 'chat_send_interstitial',
+      ),
+    );
   }
 
   void _startTypingTimer() {
@@ -903,6 +879,9 @@ class ChatMessageService extends ChangeNotifier {
           },
           onError: (Object error) async {
             debugPrint('Stream error: $error');
+            if (error is QuotaExceededException && error.quotaJson != null) {
+              _quotaService.updateFromJson(error.quotaJson!);
+            }
             stepErrorMessage =
                 error is ApiException ? error.message : l10n.errorAINetwork;
             if (!completer.isCompleted) completer.complete();
@@ -1075,6 +1054,9 @@ class ChatMessageService extends ChangeNotifier {
     } catch (e) {
       runStopwatch.stop();
       debugPrint('Error in _runAiStream: $e');
+      if (e is QuotaExceededException && e.quotaJson != null) {
+        _quotaService.updateFromJson(e.quotaJson!);
+      }
       final errorMessage = e is ApiException ? e.message : l10n.errorAINetwork;
       await _addErrorMessage(errorMessage);
     } finally {
@@ -1084,6 +1066,10 @@ class ChatMessageService extends ChangeNotifier {
       _setTranscriptionStatus(null);
       _setWaitingFirstToken(false);
       _setTyping(false);
+      PixelkaAdManager.instance.prepareInterstitialIfEligible();
+      unawaited(
+        _quotaService.refresh(userId: _sessionService.authService.userId),
+      );
     }
   }
 
@@ -1557,7 +1543,6 @@ class ChatMessageService extends ChangeNotifier {
     _activeStreamSub?.cancel();
     _stopwatchTimer?.cancel();
     typingDurationNotifier.dispose();
-    _interstitialAdLoader?.cancelLoading();
     super.dispose();
   }
 }

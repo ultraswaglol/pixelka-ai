@@ -47,12 +47,15 @@ class Reward {
 class ImpressionData {
   final String? data;
   const ImpressionData({this.data});
+  String? getRawData() => data;
 }
 
 class YandexAds {
   static Future<void> initialize() async {
     debugPrint("🌐 [Web] Yandex Ads (JS Interop): Initialized.");
   }
+
+  static Future<void> setUserConsent(bool consent) async {}
 }
 
 class RewardedAdLoader {
@@ -112,14 +115,18 @@ class RewardedAd {
 }
 
 class RewardedAdEventListener {
+  final Function()? onAdShown;
   final Function()? onAdDismissed;
   final Function(dynamic)? onAdFailedToShow;
   final Function(Reward)? onRewarded;
+  final Function(ImpressionData)? onAdImpression;
 
   const RewardedAdEventListener({
+    this.onAdShown,
     this.onAdDismissed,
     this.onAdFailedToShow,
     this.onRewarded,
+    this.onAdImpression,
   });
 }
 
@@ -172,10 +179,16 @@ class InterstitialAd {
 }
 
 class InterstitialAdEventListener {
+  final Function()? onAdShown;
   final Function()? onAdDismissed;
   final Function(dynamic)? onAdFailedToShow;
-  const InterstitialAdEventListener(
-      {this.onAdDismissed, this.onAdFailedToShow});
+  final Function(ImpressionData)? onAdImpression;
+  const InterstitialAdEventListener({
+    this.onAdShown,
+    this.onAdDismissed,
+    this.onAdFailedToShow,
+    this.onAdImpression,
+  });
 }
 
 class AppOpenAdLoader {

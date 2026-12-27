@@ -1,6 +1,8 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
+import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:ai_chat/src/data/services/organizer_service.dart';
+import 'package:ai_chat/src/data/services/quota_service.dart';
 import 'package:ai_chat/src/models/chat_item.dart';
 import 'package:ai_chat/src/models/chat_message.dart';
 import 'package:ai_chat/src/providers/chat_message_service.dart';
@@ -51,6 +53,8 @@ class _ChatPageState extends State<ChatPage>
         OrganizerService().fetchReminders(syncLocal: true).catchError((_) {
           return <ReminderItem>[];
         });
+        final userId = context.read<AuthService>().userId;
+        context.read<QuotaService>().refresh(userId: userId);
       }
     });
   }
@@ -281,6 +285,87 @@ class _ChatPageState extends State<ChatPage>
             ),
             if (showTypingIndicator)
               const ResponsiveCenter(child: TypingIndicator()),
+            Consumer<QuotaService>(
+              builder: (context, quotaService, _) {
+                if (!quotaService.isMobileQuotaPlatform ||
+                    !quotaService.isExhausted) {
+                  return const SizedBox.shrink();
+                }
+                final quota = quotaService.quota;
+                final theme = Theme.of(context);
+                return ResponsiveCenter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: ObsidianSurface(
+                      variant: ObsidianVariant.neutral,
+                      borderRadius: BorderRadius.circular(16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Дневной лимит исчерпан (0 / ${quota.totalLimit}). Посмотрите рекламу, чтобы получить +${quota.rewardBonus} запросов.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurface,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          FilledButton(
+                            onPressed: quotaService.isClaimingReward
+                                ? null
+                                : () async {
+                                    final userId =
+                                        context.read<AuthService>().userId;
+                                    final res =
+                                        await quotaService.claimAdReward(
+                                      userId: userId,
+                                      placement: 'chat_limit_banner',
+                                    );
+                                    if (!context.mounted) return;
+                                    final String msg;
+                                    switch (res) {
+                                      case QuotaClaimResult.success:
+                                        msg =
+                                            'Начислено +${quota.rewardBonus} запросов.';
+                                      case QuotaClaimResult.dismissed:
+                                        msg =
+                                            'Досмотрите видео до конца, чтобы получить запросы.';
+                                      case QuotaClaimResult.adNotAvailable:
+                                        msg =
+                                            'Реклама временно недоступна. Попробуйте чуть позже.';
+                                      case QuotaClaimResult.unsupportedPlatform:
+                                        msg =
+                                            'Просмотр рекламы доступен только в мобильном приложении.';
+                                      case QuotaClaimResult.networkError:
+                                        msg =
+                                            'Не удалось начислить запросы. Проверьте сеть.';
+                                    }
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(msg)),
+                                    );
+                                  },
+                            child: quotaService.isClaimingReward
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text('+${quota.rewardBonus}'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
             ResponsiveCenter(
               child: ChatInputArea(
                 isBotTyping: messageService.isTyping,

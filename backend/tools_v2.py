@@ -23,10 +23,12 @@ import httpx
 
 try:
     from backend.auth import rate_limiter, sign_file_token
+    from backend.quota import IMAGE_REQUEST_COST, should_enforce_quota
     from backend.rag import embed_one
     from backend.time_parser import parse_reminder_when
 except ImportError:
     from auth import rate_limiter, sign_file_token
+    from quota import IMAGE_REQUEST_COST, should_enforce_quota
     from rag import embed_one
     from time_parser import parse_reminder_when
 
@@ -1266,9 +1268,30 @@ async def generate_and_store_image(
     account_id: str,
     width: int = 1024,
     height: int = 1024,
+    db: Any = None,
+    platform: Optional[str] = None,
 ) -> dict[str, Any]:
     import base64
     from fastapi import HTTPException
+
+    extra_image_cost = max(0, IMAGE_REQUEST_COST - 1)
+    charge_extra_quota = (
+        db is not None
+        and extra_image_cost > 0
+        and should_enforce_quota(platform)
+        and hasattr(db, "get_daily_quota")
+        and hasattr(db, "consume_daily_quota")
+    )
+    if charge_extra_quota:
+        q = db.get_daily_quota(account_id)
+        if int(q.get("remaining", 0)) < extra_image_cost:
+            return {
+                "ok": False,
+                "error": (
+                    f"Для генерации изображения нужно {IMAGE_REQUEST_COST} запроса, "
+                    "а дневного лимита недостаточно. Пополните лимит в Профиле за просмотр рекламы."
+                ),
+            }
 
     try:
         rate_limiter.check(f"img_m:{account_id}", limit=4, window_sec=60)
@@ -1312,6 +1335,9 @@ async def generate_and_store_image(
     stored_name = f"img_{uuid.uuid4().hex[:12]}{ext}"
     target_path = GENERATED_DIR / stored_name
     target_path.write_bytes(raw_bytes)
+
+    if charge_extra_quota:
+        db.consume_daily_quota(account_id, cost=extra_image_cost)
 
     token = sign_file_token(stored_name, account_id, ttl_seconds=30 * 86400)
     image_url = f"{public_base_url.rstrip('/')}/api/v1/files/{stored_name}?token={token}"
@@ -1826,6 +1852,8 @@ async def execute_tool(
                 gateway_headers=gateway_headers or {},
                 public_base_url=public_base_url,
                 account_id=account_id,
+                db=db,
+                platform=platform,
             )
             if not res.get("ok"):
                 return res, res.get("error", "Ошибка генерации"), False, []

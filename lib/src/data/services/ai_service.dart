@@ -16,6 +16,11 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class QuotaExceededException extends ApiException {
+  final Map<String, dynamic>? quotaJson;
+  const QuotaExceededException(super.message, {this.quotaJson});
+}
+
 class AIService {
   final String _chatUrl = AppConfig.chatUrl;
   final String _chatStreamUrl = AppConfig.chatStreamUrl;
@@ -56,17 +61,39 @@ class AIService {
     }
   }
 
-  String _extractServerError(int statusCode, String body) {
+  ApiException _buildServerException(int statusCode, String body) {
     try {
       final decoded = json.decode(body);
       if (decoded is Map<String, dynamic>) {
-        final detail = decoded['detail'] ?? decoded['error'];
-        if (detail != null && detail.toString().trim().isNotEmpty) {
-          return detail.toString().trim();
+        final detail = decoded['detail'];
+        if (statusCode == 429 && detail is Map<String, dynamic>) {
+          if (detail['code'] == 'daily_limit_reached') {
+            final msg = detail['message']?.toString().trim();
+            final rawQuota = detail['quota'];
+            return QuotaExceededException(
+              (msg != null && msg.isNotEmpty)
+                  ? msg
+                  : 'Дневной лимит запросов исчерпан.',
+              quotaJson: rawQuota is Map
+                  ? Map<String, dynamic>.from(rawQuota)
+                  : null,
+            );
+          }
+        }
+        if (detail is Map<String, dynamic> && detail['message'] != null) {
+          return ApiException(detail['message'].toString().trim());
+        }
+        final err = detail ?? decoded['error'];
+        if (err != null && err.toString().trim().isNotEmpty) {
+          return ApiException(err.toString().trim());
         }
       }
     } catch (_) {}
-    return 'Ошибка сервера: $statusCode';
+    return ApiException('Ошибка сервера: $statusCode');
+  }
+
+  String _extractServerError(int statusCode, String body) {
+    return _buildServerException(statusCode, body).message;
   }
 
   Uri _resolveFileStreamUri() {
@@ -311,8 +338,7 @@ class AIService {
         final errBody = await streamedResponse.stream.bytesToString();
         debugPrint(
             'Stream Chat API error: ${streamedResponse.statusCode} | $errBody');
-        throw ApiException(
-            _extractServerError(streamedResponse.statusCode, errBody));
+        throw _buildServerException(streamedResponse.statusCode, errBody);
       }
 
       yield* _parseStreamedResponse(streamedResponse);
@@ -351,8 +377,7 @@ class AIService {
         final errBody = await streamedResponse.stream.bytesToString();
         debugPrint(
             'Stream ToolResult API error: ${streamedResponse.statusCode} | $errBody');
-        throw ApiException(
-            _extractServerError(streamedResponse.statusCode, errBody));
+        throw _buildServerException(streamedResponse.statusCode, errBody);
       }
 
       yield* _parseStreamedResponse(streamedResponse);
@@ -436,8 +461,7 @@ class AIService {
         final errBody = await streamedResponse.stream.bytesToString();
         debugPrint(
             'Stream File API error: ${streamedResponse.statusCode} | $errBody');
-        throw ApiException(
-            _extractServerError(streamedResponse.statusCode, errBody));
+        throw _buildServerException(streamedResponse.statusCode, errBody);
       }
 
       yield* _parseStreamedResponse(streamedResponse);
@@ -518,8 +542,7 @@ class AIService {
         final errBody = await streamedResponse.stream.bytesToString();
         debugPrint(
             'Stream Vision API error: ${streamedResponse.statusCode} | $errBody');
-        throw ApiException(
-            _extractServerError(streamedResponse.statusCode, errBody));
+        throw _buildServerException(streamedResponse.statusCode, errBody);
       }
 
       yield* _parseStreamedResponse(streamedResponse);
