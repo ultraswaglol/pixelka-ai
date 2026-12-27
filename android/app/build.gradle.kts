@@ -75,7 +75,10 @@ flutter {
 dependencies {
     // === ВАЖНО: Добавляем зависимость для отслеживания установок (Install Referrer) ===
     implementation("com.android.installreferrer:installreferrer:2.2")
-    
+
+    // Обновляем нативный Yandex Mobile Ads SDK до 8.8.1 поверх 8.8.0 из Flutter-плагина
+    implementation("com.yandex.android:mobileads:8.8.1")
+
     // 👇👇 ДОБАВЛЕНО: Библиотека для Desugaring (нужно для уведомлений) 👇👇
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
