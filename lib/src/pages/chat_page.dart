@@ -1,4 +1,5 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
+import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/organizer_service.dart';
 import 'package:ai_chat/src/models/chat_item.dart';
 import 'package:ai_chat/src/models/chat_message.dart';
@@ -208,6 +209,42 @@ class _ChatPageState extends State<ChatPage>
       children: [
         Column(
           children: [
+            ValueListenableBuilder<bool>(
+              valueListenable: ApiEndpointManager.instance.isUsingFallback,
+              builder: (context, usingFallback, _) {
+                if (!usingFallback) return const SizedBox.shrink();
+                final cs = Theme.of(context).colorScheme;
+                return Material(
+                  color: cs.secondaryContainer.withAlpha(180),
+                  child: InkWell(
+                    onTap: () => ApiEndpointManager.instance.probePrimaryHealth(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.cloud_done_outlined,
+                            size: 15,
+                            color: cs.onSecondaryContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Резервный сервер: чат, фото и голос работают (органайзер и память временно недоступны)',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(color: cs.onSecondaryContainer),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
             Expanded(
               child: _currentItems.isEmpty
                   ? ResponsiveCenter(

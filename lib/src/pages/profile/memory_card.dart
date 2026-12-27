@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -62,6 +63,17 @@ class _MemoryCardState extends State<MemoryCard> {
     });
   }
 
+  String _extractDetail(http.Response resp, String fallbackLabel) {
+    try {
+      final decoded = json.decode(resp.body);
+      if (decoded is Map && decoded['detail'] != null) {
+        final d = decoded['detail'].toString().trim();
+        if (d.isNotEmpty) return d;
+      }
+    } catch (_) {}
+    return '$fallbackLabel (${resp.statusCode})';
+  }
+
   Future<void> _loadMemories() async {
     final userId = context.read<AuthService>().userId;
     final baseUrl = _resolveMemoryBaseUrl();
@@ -84,9 +96,12 @@ class _MemoryCardState extends State<MemoryCard> {
 
     try {
       await AuthService.ensureAuthorizationHeader();
-      final resp = await http
-          .get(Uri.parse('$baseUrl/$userId'), headers: _headers())
-          .timeout(const Duration(seconds: 15));
+      final resp = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.get(uri, headers: _headers()),
+        Uri.parse('$baseUrl/$userId'),
+        primaryTimeout: const Duration(seconds: 12),
+        fallbackTimeout: const Duration(seconds: 12),
+      );
 
       if (!mounted) return;
 
@@ -111,7 +126,7 @@ class _MemoryCardState extends State<MemoryCard> {
         });
       } else {
         setState(() {
-          _error = 'Ошибка загрузки (${resp.statusCode})';
+          _error = _extractDetail(resp, 'Ошибка загрузки');
           _isLoading = false;
         });
       }
@@ -131,13 +146,16 @@ class _MemoryCardState extends State<MemoryCard> {
     if (userId == null || baseUrl == null) return;
 
     try {
-      final resp = await http
-          .post(
-            Uri.parse('$baseUrl/$userId'),
-            headers: _headers(jsonBody: true),
-            body: json.encode({'content': content, 'category': category}),
-          )
-          .timeout(const Duration(seconds: 15));
+      final resp = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(
+          uri,
+          headers: _headers(jsonBody: true),
+          body: json.encode({'content': content, 'category': category}),
+        ),
+        Uri.parse('$baseUrl/$userId'),
+        primaryTimeout: const Duration(seconds: 12),
+        fallbackTimeout: const Duration(seconds: 12),
+      );
 
       if (!mounted) return;
 
@@ -161,7 +179,7 @@ class _MemoryCardState extends State<MemoryCard> {
         }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось добавить (${resp.statusCode})')),
+          SnackBar(content: Text(_extractDetail(resp, 'Не удалось добавить'))),
         );
       }
     } catch (_) {
@@ -183,16 +201,19 @@ class _MemoryCardState extends State<MemoryCard> {
     if (userId == null || baseUrl == null) return;
 
     try {
-      final resp = await http
-          .put(
-            Uri.parse('$baseUrl/$userId/${entry.id}'),
-            headers: _headers(jsonBody: true),
-            body: json.encode({
-              'content': newContent,
-              'category': newCategory,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
+      final resp = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.put(
+          uri,
+          headers: _headers(jsonBody: true),
+          body: json.encode({
+            'content': newContent,
+            'category': newCategory,
+          }),
+        ),
+        Uri.parse('$baseUrl/$userId/${entry.id}'),
+        primaryTimeout: const Duration(seconds: 12),
+        fallbackTimeout: const Duration(seconds: 12),
+      );
 
       if (!mounted) return;
 
@@ -209,7 +230,7 @@ class _MemoryCardState extends State<MemoryCard> {
         });
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось обновить (${resp.statusCode})')),
+          SnackBar(content: Text(_extractDetail(resp, 'Не удалось обновить'))),
         );
       }
     } catch (_) {
@@ -227,12 +248,12 @@ class _MemoryCardState extends State<MemoryCard> {
     if (userId == null || baseUrl == null) return;
 
     try {
-      final resp = await http
-          .delete(
-            Uri.parse('$baseUrl/$userId/${entry.id}'),
-            headers: _headers(),
-          )
-          .timeout(const Duration(seconds: 15));
+      final resp = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.delete(uri, headers: _headers()),
+        Uri.parse('$baseUrl/$userId/${entry.id}'),
+        primaryTimeout: const Duration(seconds: 12),
+        fallbackTimeout: const Duration(seconds: 12),
+      );
 
       if (!mounted) return;
 
@@ -242,7 +263,7 @@ class _MemoryCardState extends State<MemoryCard> {
         });
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось удалить (${resp.statusCode})')),
+          SnackBar(content: Text(_extractDetail(resp, 'Не удалось удалить'))),
         );
       }
     } catch (_) {

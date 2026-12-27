@@ -1,10 +1,24 @@
 import asyncio
+import base64
 import io
+import logging
+import mimetypes
 import os
 import re
 import tempfile
 import threading
 from pathlib import Path
+
+logger = logging.getLogger("pixelka_speech")
+
+FALLBACK_MODE = os.getenv("FALLBACK_MODE", "").strip().lower() in ("1", "true", "yes")
+STT_BACKEND = (
+    os.getenv("STT_BACKEND", "cloud" if FALLBACK_MODE else "local").strip().lower()
+)
+GATEWAY_BASE_URL = os.getenv("GATEWAY_BASE_URL", "http://studio_ai_gateway:8000").rstrip("/")
+GATEWAY_APP_TOKEN = os.getenv("GATEWAY_APP_TOKEN", "").strip()
+CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "").strip()
+CF_API_TOKEN = os.getenv("CF_API_TOKEN", "").strip()
 
 WHISPER_MODEL_NAME = os.getenv("WHISPER_MODEL", "small")
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")
@@ -106,7 +120,87 @@ def _transcribe_sync(audio_bytes: bytes, filename: str) -> str:
                 pass
 
 
+def _guess_audio_mime(audio_bytes: bytes, filename: str) -> str:
+    if audio_bytes.startswith(b"RIFF") and audio_bytes[8:12] == b"WAVE":
+        return "audio/wav"
+    if audio_bytes.startswith(b"OggS"):
+        return "audio/ogg"
+    if audio_bytes.startswith(b"fLaC"):
+        return "audio/flac"
+    if audio_bytes.startswith(b"ID3") or (len(audio_bytes) >= 2 and audio_bytes[0] == 0xFF and (audio_bytes[1] & 0xE0) == 0xE0):
+        return "audio/mpeg"
+    if len(audio_bytes) >= 12 and audio_bytes[4:8] == b"ftyp":
+        return "audio/mp4"
+    if audio_bytes.startswith(b"\x1a\x45\xdf\xa3"):
+        return "audio/webm"
+    guessed, _ = mimetypes.guess_type(filename or "voice.wav")
+    if guessed and guessed.startswith("audio/"):
+        return guessed
+    return "audio/wav"
+
+
+async def _transcribe_via_gateway_cloud(audio_bytes: bytes, filename: str) -> str:
+    """Calls studio_ai_gateway /v1/audio/transcriptions (Cloudflare Whisper -> Gemini Flash Audio)."""
+    import httpx
+
+    mime = _guess_audio_mime(audio_bytes, filename)
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if GATEWAY_APP_TOKEN:
+        headers["X-App-Token"] = GATEWAY_APP_TOKEN
+        headers["Authorization"] = f"Bearer {GATEWAY_APP_TOKEN}"
+
+    b64 = base64.b64encode(audio_bytes).decode("ascii")
+    async with httpx.AsyncClient(timeout=45.0) as client:
+        resp = await client.post(
+            f"{GATEWAY_BASE_URL}/v1/audio/transcriptions",
+            headers=headers,
+            json={
+                "audio_base64": b64,
+                "mime_type": mime,
+                "filename": filename or "voice.wav",
+                "language": "ru",
+            },
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            return str(data.get("text") or "").strip()
+        logger.warning("Gateway cloud STT HTTP %d: %s", resp.status_code, resp.text[:200])
+        raise RuntimeError(f"Cloud STT HTTP {resp.status_code}")
+
+
+async def _transcribe_via_cloudflare_direct(audio_bytes: bytes, filename: str) -> str:
+    """Direct Cloudflare Workers AI Whisper fallback when CF credentials are configured locally."""
+    import httpx
+
+    if not (CF_ACCOUNT_ID and CF_API_TOKEN):
+        raise RuntimeError("Cloudflare STT credentials not configured")
+    url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/openai/whisper-large-v3-turbo"
+    payload = {"audio": base64.b64encode(audio_bytes).decode("ascii"), "language": "ru"}
+    async with httpx.AsyncClient(timeout=40.0, proxy=PROXY_URL) as client:
+        resp = await client.post(
+            url,
+            headers={"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"},
+            json=payload,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        result = data.get("result") or {}
+        return str(result.get("text") or "").strip()
+
+
 async def transcribe_audio(audio_bytes: bytes, filename: str) -> str:
+    if STT_BACKEND in ("disabled", "none", "off"):
+        raise RuntimeError("Голосовой ввод временно отключён в резервном режиме.")
+    if STT_BACKEND in ("cloud", "cloudflare", "gateway"):
+        try:
+            return await _transcribe_via_gateway_cloud(audio_bytes, filename)
+        except Exception as gw_exc:
+            if CF_ACCOUNT_ID and CF_API_TOKEN:
+                try:
+                    return await _transcribe_via_cloudflare_direct(audio_bytes, filename)
+                except Exception as cf_exc:
+                    logger.warning("Direct CF STT failed: %s (gateway err: %s)", cf_exc, gw_exc)
+            raise
     async with _get_whisper_sem():
         return await asyncio.to_thread(_transcribe_sync, audio_bytes, filename)
 

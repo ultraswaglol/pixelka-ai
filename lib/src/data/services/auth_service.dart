@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/notification_service.dart';
 import 'package:ai_chat/src/data/services/push_service.dart';
 import 'package:flutter/foundation.dart';
@@ -142,13 +143,16 @@ class AuthService extends ChangeNotifier {
     if (deviceId == null || deviceId.isEmpty) return null;
 
     try {
-      final response = await http
-          .post(
-            Uri.parse(AppConfig.deviceAuthUrl),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode({'device_id': deviceId}),
-          )
-          .timeout(const Duration(seconds: 12));
+      final response = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({'device_id': deviceId}),
+        ),
+        Uri.parse(AppConfig.deviceAuthUrl),
+        primaryTimeout: const Duration(seconds: 10),
+        fallbackTimeout: const Duration(seconds: 15),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
@@ -188,16 +192,19 @@ class AuthService extends ChangeNotifier {
     final authHeader = await ensureAuthorizationHeader();
     String? newCode;
     try {
-      final response = await http
-          .post(
-            Uri.parse(AppConfig.linkCodeUrl),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': ?authHeader,
-            },
-            body: json.encode({'userId': _userId}),
-          )
-          .timeout(const Duration(seconds: 12));
+      final response = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': ?authHeader,
+          },
+          body: json.encode({'userId': _userId}),
+        ),
+        Uri.parse(AppConfig.linkCodeUrl),
+        primaryTimeout: const Duration(seconds: 10),
+        fallbackTimeout: const Duration(seconds: 12),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
@@ -207,16 +214,19 @@ class AuthService extends ChangeNotifier {
         // Retry once with refreshed JWT
         final refreshed = await ensureAuthorizationHeader(forceRefresh: true);
         if (refreshed != null) {
-          final retry = await http
-              .post(
-                Uri.parse(AppConfig.linkCodeUrl),
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': refreshed,
-                },
-                body: json.encode({'userId': _userId}),
-              )
-              .timeout(const Duration(seconds: 12));
+          final retry = await ApiEndpointManager.instance.runHttp(
+            (uri) => http.post(
+              uri,
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': refreshed,
+              },
+              body: json.encode({'userId': _userId}),
+            ),
+            Uri.parse(AppConfig.linkCodeUrl),
+            primaryTimeout: const Duration(seconds: 10),
+            fallbackTimeout: const Duration(seconds: 12),
+          );
           if (retry.statusCode == 200) {
             final data = json.decode(retry.body) as Map<String, dynamic>;
             newCode = (data['code'] ?? data['connection_code'])?.toString();
@@ -255,13 +265,16 @@ class AuthService extends ChangeNotifier {
       return 'Введите 6-значный код из бота.';
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse(AppConfig.loginByCodeUrl),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode({'code': code}),
-          )
-          .timeout(const Duration(seconds: 12));
+      final response = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({'code': code}),
+        ),
+        Uri.parse(AppConfig.loginByCodeUrl),
+        primaryTimeout: const Duration(seconds: 10),
+        fallbackTimeout: const Duration(seconds: 12),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
@@ -309,17 +322,26 @@ class AuthService extends ChangeNotifier {
       return 'Нет активной сессии для удаления.';
     }
     try {
-      final response = await http
-          .delete(
-            Uri.parse(AppConfig.deleteAccountUrl),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': authHeader,
-            },
-          )
-          .timeout(const Duration(seconds: 15));
+      final response = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.delete(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': authHeader,
+          },
+        ),
+        Uri.parse(AppConfig.deleteAccountUrl),
+        primaryTimeout: const Duration(seconds: 12),
+        fallbackTimeout: const Duration(seconds: 15),
+      );
 
       if (response.statusCode != 200) {
+        try {
+          final decoded = json.decode(response.body);
+          if (decoded is Map && decoded['detail'] != null) {
+            return decoded['detail'].toString();
+          }
+        } catch (_) {}
         return 'Не удалось удалить аккаунт (HTTP ${response.statusCode}).';
       }
 

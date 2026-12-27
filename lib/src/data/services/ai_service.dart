@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:ai_chat/src/models/agent_event.dart';
 import 'package:flutter/foundation.dart';
@@ -100,17 +101,18 @@ class AIService {
     if (count <= 0) return;
     if (_chatUrl == 'URL_NOT_FOUND' && _chatStreamUrl == 'URL_NOT_FOUND') return;
     try {
-      await http
-          .post(
-            _resolvePopTurnUri(),
-            headers: await _authHeaders(jsonContent: true),
-            body: json.encode({
-              'userId': userId,
-              'chatId': chatId,
-              'count': count,
-            }),
-          )
-          .timeout(const Duration(seconds: 5));
+      final headers = await _authHeaders(jsonContent: true);
+      final body = json.encode({
+        'userId': userId,
+        'chatId': chatId,
+        'count': count,
+      });
+      await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(uri, headers: headers, body: body),
+        _resolvePopTurnUri(),
+        primaryTimeout: const Duration(seconds: 5),
+        fallbackTimeout: const Duration(seconds: 8),
+      );
     } catch (e) {
       debugPrint('popLastTurn ignored error: $e');
     }
@@ -258,6 +260,7 @@ class AIService {
     bool think = false,
     bool autoExecute = false,
     bool supportsToolResult = false,
+    List<Map<String, String>>? history,
   }) async* {
     if (_chatStreamUrl == 'URL_NOT_FOUND') {
       throw const ApiException('Не найден URL бэкенда чата в конфигурации.');
@@ -272,19 +275,30 @@ class AIService {
       'autoExecute': autoExecute,
       'supportsToolResult': supportsToolResult,
       'tzOffsetMinutes': DateTime.now().timeZoneOffset.inMinutes,
+      if (history != null && history.isNotEmpty) 'history': history,
     });
 
+    final primaryUri = Uri.parse(_chatStreamUrl);
     final client = http.Client();
     try {
       Future<http.StreamedResponse> sendOnce({bool forceRefresh = false}) async {
-        final request = http.Request('POST', Uri.parse(_chatStreamUrl));
-        request.headers.addAll(await _authHeaders(
+        final headers = await _authHeaders(
           jsonContent: true,
           sseAccept: true,
           forceRefresh: forceRefresh,
-        ));
-        request.body = payload;
-        return client.send(request).timeout(const Duration(seconds: 180));
+        );
+        return ApiEndpointManager.instance.sendStream(
+          (uri) async {
+            final request = http.Request('POST', uri);
+            request.headers.addAll(headers);
+            request.body = payload;
+            return request;
+          },
+          primaryUri,
+          client,
+          primaryConnectTimeout: const Duration(seconds: 12),
+          fallbackConnectTimeout: const Duration(seconds: 180),
+        );
       }
 
       var streamedResponse = await sendOnce();
@@ -315,7 +329,10 @@ class AIService {
   }) async* {
     final client = http.Client();
     try {
-      final request = http.Request('POST', Uri.parse(_toolResultUrl));
+      // Stick to whichever server (primary or fallback) initiated this run_id.
+      final targetUri =
+          ApiEndpointManager.instance.activeUri(Uri.parse(_toolResultUrl));
+      final request = http.Request('POST', targetUri);
       request.headers.addAll(await _authHeaders(
         jsonContent: true,
         sseAccept: true,
@@ -353,43 +370,67 @@ class AIService {
     required String chatId,
     bool think = false,
     bool autoExecute = false,
+    List<Map<String, String>>? history,
   }) async* {
     if (_chatStreamUrl == 'URL_NOT_FOUND') {
       throw const ApiException('Не найден URL бэкенда чата в конфигурации.');
     }
 
+    final primaryUri = _resolveFileStreamUri();
+    final historyJson =
+        (history != null && history.isNotEmpty) ? json.encode(history) : null;
     final client = http.Client();
     try {
-      final request = http.MultipartRequest('POST', _resolveFileStreamUri());
-      request.headers.addAll(await _authHeaders(sseAccept: true));
+      Future<http.StreamedResponse> sendOnce({bool forceRefresh = false}) async {
+        final headers = await _authHeaders(
+          sseAccept: true,
+          forceRefresh: forceRefresh,
+        );
+        return ApiEndpointManager.instance.sendStream(
+          (uri) async {
+            final request = http.MultipartRequest('POST', uri);
+            request.headers.addAll(headers);
+            request.fields['userId'] = userId;
+            request.fields['chatId'] = chatId;
+            request.fields['think'] = think.toString();
+            request.fields['platform'] = _currentPlatform();
+            request.fields['autoExecute'] = autoExecute.toString();
+            if (prompt != null && prompt.isNotEmpty) {
+              request.fields['prompt'] = prompt;
+            }
+            if (historyJson != null) {
+              request.fields['history'] = historyJson;
+            }
 
-      request.fields['userId'] = userId;
-      request.fields['chatId'] = chatId;
-      request.fields['think'] = think.toString();
-      request.fields['platform'] = _currentPlatform();
-      request.fields['autoExecute'] = autoExecute.toString();
-      if (prompt != null && prompt.isNotEmpty) {
-        request.fields['prompt'] = prompt;
+            if ((kIsWeb || filePath == null) && fileBytes != null) {
+              request.files.add(http.MultipartFile.fromBytes(
+                'file',
+                fileBytes,
+                filename: fileName,
+              ));
+            } else if (filePath != null) {
+              request.files.add(await http.MultipartFile.fromPath(
+                'file',
+                filePath,
+                filename: fileName,
+              ));
+            } else {
+              throw const ApiException('Не удалось загрузить данные файла.');
+            }
+            return request;
+          },
+          primaryUri,
+          client,
+          primaryConnectTimeout: const Duration(seconds: 20),
+          fallbackConnectTimeout: const Duration(seconds: 180),
+        );
       }
 
-      if ((kIsWeb || filePath == null) && fileBytes != null) {
-        request.files.add(http.MultipartFile.fromBytes(
-          'file',
-          fileBytes,
-          filename: fileName,
-        ));
-      } else if (filePath != null) {
-        request.files.add(await http.MultipartFile.fromPath(
-          'file',
-          filePath,
-          filename: fileName,
-        ));
-      } else {
-        throw const ApiException('Не удалось загрузить данные файла.');
+      var streamedResponse = await sendOnce();
+      if (streamedResponse.statusCode == 401) {
+        await streamedResponse.stream.drain<void>();
+        streamedResponse = await sendOnce(forceRefresh: true);
       }
-
-      final streamedResponse =
-          await client.send(request).timeout(const Duration(seconds: 180));
 
       if (streamedResponse.statusCode != 200) {
         final errBody = await streamedResponse.stream.bytesToString();
@@ -413,41 +454,65 @@ class AIService {
     required String chatId,
     bool think = false,
     bool autoExecute = false,
+    List<Map<String, String>>? history,
   }) async* {
+    final primaryUri = _resolveVisionStreamUri();
+    final historyJson =
+        (history != null && history.isNotEmpty) ? json.encode(history) : null;
     final client = http.Client();
     try {
-      final request = http.MultipartRequest('POST', _resolveVisionStreamUri());
-      request.headers.addAll(await _authHeaders(sseAccept: true));
+      Future<http.StreamedResponse> sendOnce({bool forceRefresh = false}) async {
+        final headers = await _authHeaders(
+          sseAccept: true,
+          forceRefresh: forceRefresh,
+        );
+        return ApiEndpointManager.instance.sendStream(
+          (uri) async {
+            final request = http.MultipartRequest('POST', uri);
+            request.headers.addAll(headers);
+            request.fields['userId'] = userId;
+            request.fields['chatId'] = chatId;
+            request.fields['think'] = think.toString();
+            request.fields['platform'] = _currentPlatform();
+            request.fields['autoExecute'] = autoExecute.toString();
+            if (prompt != null && prompt.isNotEmpty) {
+              request.fields['prompt'] = prompt;
+            }
+            if (historyJson != null) {
+              request.fields['history'] = historyJson;
+            }
 
-      request.fields['userId'] = userId;
-      request.fields['chatId'] = chatId;
-      request.fields['think'] = think.toString();
-      request.fields['platform'] = _currentPlatform();
-      request.fields['autoExecute'] = autoExecute.toString();
-      if (prompt != null && prompt.isNotEmpty) {
-        request.fields['prompt'] = prompt;
+            if (kIsWeb && imageBytes != null) {
+              request.files.add(http.MultipartFile.fromBytes(
+                'file',
+                imageBytes,
+                filename: 'upload.jpg',
+              ));
+            } else if (imagePath.isNotEmpty) {
+              request.files.add(await http.MultipartFile.fromPath('file', imagePath));
+            } else if (imageBytes != null) {
+              request.files.add(http.MultipartFile.fromBytes(
+                'file',
+                imageBytes,
+                filename: 'upload.jpg',
+              ));
+            } else {
+              throw const ApiException('Не удалось загрузить данные изображения.');
+            }
+            return request;
+          },
+          primaryUri,
+          client,
+          primaryConnectTimeout: const Duration(seconds: 20),
+          fallbackConnectTimeout: const Duration(seconds: 180),
+        );
       }
 
-      if (kIsWeb && imageBytes != null) {
-        request.files.add(http.MultipartFile.fromBytes(
-          'file',
-          imageBytes,
-          filename: 'upload.jpg',
-        ));
-      } else if (imagePath.isNotEmpty) {
-        request.files.add(await http.MultipartFile.fromPath('file', imagePath));
-      } else if (imageBytes != null) {
-        request.files.add(http.MultipartFile.fromBytes(
-          'file',
-          imageBytes,
-          filename: 'upload.jpg',
-        ));
-      } else {
-        throw const ApiException('Не удалось загрузить данные изображения.');
+      var streamedResponse = await sendOnce();
+      if (streamedResponse.statusCode == 401) {
+        await streamedResponse.stream.drain<void>();
+        streamedResponse = await sendOnce(forceRefresh: true);
       }
-
-      final streamedResponse =
-          await client.send(request).timeout(const Duration(seconds: 180));
 
       if (streamedResponse.statusCode != 200) {
         final errBody = await streamedResponse.stream.bytesToString();
@@ -469,25 +534,28 @@ class AIService {
     String chatId = 'default',
     bool think = false,
     bool autoExecute = false,
+    List<Map<String, String>>? history,
   }) async {
     if (_chatUrl == 'URL_NOT_FOUND') {
       return 'Ошибка: Не найден N8N_CHAT_URL в конфигурации.';
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse(_chatUrl),
-            headers: await _authHeaders(jsonContent: true),
-            body: json.encode({
-              'text': userMessage,
-              'userId': userId,
-              'chatId': chatId,
-              'think': think,
-              'platform': _currentPlatform(),
-              'autoExecute': autoExecute,
-            }),
-          )
-          .timeout(const Duration(seconds: 180));
+      final headers = await _authHeaders(jsonContent: true);
+      final body = json.encode({
+        'text': userMessage,
+        'userId': userId,
+        'chatId': chatId,
+        'think': think,
+        'platform': _currentPlatform(),
+        'autoExecute': autoExecute,
+        if (history != null && history.isNotEmpty) 'history': history,
+      });
+      final response = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(uri, headers: headers, body: body),
+        Uri.parse(_chatUrl),
+        primaryTimeout: const Duration(seconds: 45),
+        fallbackTimeout: const Duration(seconds: 180),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -533,31 +601,38 @@ class AIService {
       return 'Ошибка: Не найден N8N_VISION_URL в конфигурации.';
     }
 
+    final client = http.Client();
     try {
-      final request = http.MultipartRequest('POST', Uri.parse(_visionUrl));
-      request.headers.addAll(await _authHeaders());
+      final headers = await _authHeaders();
+      final streamedResponse = await ApiEndpointManager.instance.sendStream(
+        (uri) async {
+          final request = http.MultipartRequest('POST', uri);
+          request.headers.addAll(headers);
+          if (prompt != null && prompt.isNotEmpty) {
+            request.fields['prompt'] = prompt;
+          }
+          request.fields['userId'] = userId;
+          request.fields['chatId'] = chatId;
+          request.fields['think'] = think.toString();
+          request.fields['platform'] = _currentPlatform();
+          request.fields['autoExecute'] = autoExecute.toString();
 
-      if (prompt != null && prompt.isNotEmpty) {
-        request.fields['prompt'] = prompt;
-      }
-      request.fields['userId'] = userId;
-      request.fields['chatId'] = chatId;
-      request.fields['think'] = think.toString();
-      request.fields['platform'] = _currentPlatform();
-      request.fields['autoExecute'] = autoExecute.toString();
-
-      if (kIsWeb && imageBytes != null) {
-        request.files.add(http.MultipartFile.fromBytes(
-          'file',
-          imageBytes,
-          filename: 'upload.jpg',
-        ));
-      } else {
-        request.files.add(await http.MultipartFile.fromPath('file', imagePath));
-      }
-
-      final streamedResponse =
-          await request.send().timeout(const Duration(seconds: 120));
+          if (kIsWeb && imageBytes != null) {
+            request.files.add(http.MultipartFile.fromBytes(
+              'file',
+              imageBytes,
+              filename: 'upload.jpg',
+            ));
+          } else {
+            request.files.add(await http.MultipartFile.fromPath('file', imagePath));
+          }
+          return request;
+        },
+        Uri.parse(_visionUrl),
+        client,
+        primaryConnectTimeout: const Duration(seconds: 25),
+        fallbackConnectTimeout: const Duration(seconds: 120),
+      );
 
       if (streamedResponse.statusCode == 200) {
         final responseBody = await streamedResponse.stream
@@ -583,6 +658,8 @@ class AIService {
     } catch (e) {
       debugPrint('Error sending image: $e');
       return 'Сетевая ошибка при отправке изображения.';
+    } finally {
+      client.close();
     }
   }
 
@@ -592,13 +669,14 @@ class AIService {
       return null;
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse(_ttsUrl),
-            headers: await _authHeaders(jsonContent: true),
-            body: json.encode({'text': text}),
-          )
-          .timeout(const Duration(seconds: 60));
+      final headers = await _authHeaders(jsonContent: true);
+      final body = json.encode({'text': text});
+      final response = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(uri, headers: headers, body: body),
+        Uri.parse(_ttsUrl),
+        primaryTimeout: const Duration(seconds: 18),
+        fallbackTimeout: const Duration(seconds: 45),
+      );
 
       if (response.statusCode == 200) {
         return response.bodyBytes;

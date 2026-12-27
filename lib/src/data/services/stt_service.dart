@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -20,33 +21,44 @@ class SttService {
       return null;
     }
 
+    final client = http.Client();
     try {
-      final request = http.MultipartRequest('POST', Uri.parse(_sttUrl));
       final authHeader = await AuthService.ensureAuthorizationHeader();
-
-      if (authHeader != null) {
-        request.headers['Authorization'] = authHeader;
-      }
-
-      request.fields['userId'] = userId;
-      request.fields['chatId'] = chatId;
-      request.fields['think'] = think.toString();
-      request.fields['onlyTranscribe'] = onlyTranscribe.toString();
-
+      Uint8List? webAudioBytes;
       if (kIsWeb) {
         final blobResponse = await http.get(Uri.parse(filePath));
-
-        request.files.add(http.MultipartFile.fromBytes(
-          'file',
-          blobResponse.bodyBytes,
-          filename: 'voice_message.webm',
-        ));
-      } else {
-        request.files.add(await http.MultipartFile.fromPath('file', filePath));
+        webAudioBytes = blobResponse.bodyBytes;
       }
 
-      final streamedResponse =
-          await request.send().timeout(const Duration(seconds: 90));
+      Future<http.BaseRequest> buildRequest(Uri uri) async {
+        final request = http.MultipartRequest('POST', uri);
+        if (authHeader != null) {
+          request.headers['Authorization'] = authHeader;
+        }
+        request.fields['userId'] = userId;
+        request.fields['chatId'] = chatId;
+        request.fields['think'] = think.toString();
+        request.fields['onlyTranscribe'] = onlyTranscribe.toString();
+
+        if (kIsWeb && webAudioBytes != null) {
+          request.files.add(http.MultipartFile.fromBytes(
+            'file',
+            webAudioBytes,
+            filename: 'voice_message.webm',
+          ));
+        } else {
+          request.files.add(await http.MultipartFile.fromPath('file', filePath));
+        }
+        return request;
+      }
+
+      final streamedResponse = await ApiEndpointManager.instance.sendStream(
+        buildRequest,
+        Uri.parse(_sttUrl),
+        client,
+        primaryConnectTimeout: const Duration(seconds: 25),
+        fallbackConnectTimeout: const Duration(seconds: 60),
+      );
 
       if (streamedResponse.statusCode == 200) {
         final responseBody = await streamedResponse.stream
@@ -87,6 +99,8 @@ class SttService {
     } catch (e) {
       debugPrint('Error getting transcription and response: $e');
       return null;
+    } finally {
+      client.close();
     }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:ai_chat/src/data/services/notification_service.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -111,21 +112,29 @@ class PushService {
       final authHeader = await AuthService.ensureAuthorizationHeader();
       if (authHeader == null) return;
 
-      final resp = await http
-          .post(
-            Uri.parse(AppConfig.pushRegisterUrl),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': authHeader,
-            },
-            body: json.encode({
-              'token': token,
-              'platform': Platform.isIOS ? 'ios' : 'android',
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final resp = await ApiEndpointManager.instance.runHttp(
+        (uri) => http.post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': authHeader,
+          },
+          body: json.encode({
+            'token': token,
+            'platform': Platform.isIOS ? 'ios' : 'android',
+          }),
+        ),
+        Uri.parse(AppConfig.pushRegisterUrl),
+        primaryTimeout: const Duration(seconds: 10),
+        fallbackTimeout: const Duration(seconds: 10),
+      );
 
       if (resp.statusCode == 200) {
+        final decoded = json.decode(resp.body);
+        if (decoded is Map && decoded['fallback'] == true) {
+          // Don't cache registration so primary gets the token once it recovers.
+          return;
+        }
         _lastRegisteredToken = token;
         _lastRegisteredAccountId = accountId;
         debugPrint('PushService: FCM token registered');

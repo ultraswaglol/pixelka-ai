@@ -3,6 +3,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppConfig {
   static const String defaultBaseUrl = 'https://prochain.duckdns.org/pixelka-api';
+  static const String defaultFallbackBaseUrl =
+      'https://developer-prochain.duckdns.org/pixelka-api';
 
   static String _getDotEnv(String key) {
     if (kIsWeb || !dotenv.isInitialized) return '';
@@ -17,20 +19,43 @@ class AppConfig {
     return defaultVal;
   }
 
+  static String _normalizeBase(String raw) {
+    final trimmed = raw.trim();
+    return trimmed.endsWith('/')
+        ? trimmed.substring(0, trimmed.length - 1)
+        : trimmed;
+  }
+
   static String get apiBaseUrl {
     const fromEnv = String.fromEnvironment('PIXELKA_API_BASE_URL');
     final explicit = _val(fromEnv, 'PIXELKA_API_BASE_URL', '').trim();
     if (explicit.isNotEmpty) {
-      return explicit.endsWith('/')
-          ? explicit.substring(0, explicit.length - 1)
-          : explicit;
+      return _normalizeBase(explicit);
     }
     const chatFromEnv = String.fromEnvironment('N8N_CHAT_URL');
     final chat = _val(chatFromEnv, 'N8N_CHAT_URL', '').trim();
     if (chat.endsWith('/api/v1/chat')) {
-      return chat.substring(0, chat.length - '/api/v1/chat'.length);
+      return _normalizeBase(chat.substring(0, chat.length - '/api/v1/chat'.length));
     }
     return defaultBaseUrl;
+  }
+
+  static String get fallbackApiBaseUrl {
+    const fromEnv = String.fromEnvironment('PIXELKA_FALLBACK_API_BASE_URL');
+    final explicit = _val(fromEnv, 'PIXELKA_FALLBACK_API_BASE_URL', '').trim();
+    if (explicit.isNotEmpty) {
+      if (explicit.toLowerCase() == 'none' || explicit.toLowerCase() == 'off') {
+        return '';
+      }
+      return _normalizeBase(explicit);
+    }
+    return defaultFallbackBaseUrl;
+  }
+
+  static String? get fallbackBaseUrlIfDistinct {
+    final fb = fallbackApiBaseUrl;
+    if (fb.isEmpty || fb == apiBaseUrl) return null;
+    return fb;
   }
 
   static String _deriveFromChat(String suffix) {

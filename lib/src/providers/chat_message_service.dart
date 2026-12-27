@@ -78,6 +78,47 @@ String _buildContinuationPrompt(
       'ответ простым человеческим языком без лишнего жаргона.';
 }
 
+String _stripInternalBubbleTags(String raw) {
+  return raw
+      .replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '')
+      .replaceAll(RegExp(r'<tools>[\s\S]*?</tools>'), '')
+      .replaceAll(RegExp(r'<actions>[\s\S]*?</actions>'), '')
+      .replaceAll(RegExp(r'<turns>\d+</turns>'), '')
+      .replaceAll(RegExp(r'<elapsed>\d+</elapsed>'), '')
+      .trim();
+}
+
+List<Map<String, String>> _buildClientHistory(
+  ChatSession chat, {
+  int maxMessages = 14,
+}) {
+  final out = <Map<String, String>>[];
+  for (final msg in chat.messages) {
+    final clean = _stripInternalBubbleTags(msg.text);
+    String content = clean;
+    if (content.isEmpty) {
+      if (msg.type == MessageType.image) {
+        content = '[Изображение]';
+      } else if (msg.type == MessageType.file && msg.fileName != null) {
+        content = '[Файл: ${msg.fileName}]';
+      } else {
+        continue;
+      }
+    }
+    if (content.length > 2000) {
+      content = content.substring(0, 2000);
+    }
+    out.add({
+      'role': msg.isUserMessage ? 'user' : 'assistant',
+      'content': content,
+    });
+  }
+  if (out.length > maxMessages) {
+    return out.sublist(out.length - maxMessages);
+  }
+  return out;
+}
+
 int _extractBackendTurns(String raw) {
   final match = RegExp(r'<turns>(\d+)</turns>').firstMatch(raw);
   if (match != null) {
@@ -423,6 +464,7 @@ class ChatMessageService extends ChangeNotifier {
             think: _settingsService.thinkingModeEnabled,
             autoExecute: _settingsService.autoExecuteActions,
             supportsToolResult: _settingsService.autoExecuteActions,
+            history: _buildClientHistory(chat),
           );
 
     await _runAiStream(
@@ -527,6 +569,7 @@ class ChatMessageService extends ChangeNotifier {
         chatId: chat.id,
         think: _settingsService.thinkingModeEnabled,
         autoExecute: _settingsService.autoExecuteActions,
+        history: _buildClientHistory(chat),
       );
     } else if (prevUserMsg.type == MessageType.file &&
         !kIsWeb &&
@@ -541,6 +584,7 @@ class ChatMessageService extends ChangeNotifier {
         chatId: chat.id,
         think: _settingsService.thinkingModeEnabled,
         autoExecute: _settingsService.autoExecuteActions,
+        history: _buildClientHistory(chat),
       );
       originalPrompt = prevUserMsg.text.isNotEmpty
           ? prevUserMsg.text
@@ -561,6 +605,7 @@ class ChatMessageService extends ChangeNotifier {
         think: _settingsService.thinkingModeEnabled,
         autoExecute: _settingsService.autoExecuteActions,
         supportsToolResult: _settingsService.autoExecuteActions,
+        history: _buildClientHistory(chat),
       );
       originalPrompt = promptText;
     }
@@ -961,6 +1006,7 @@ class ChatMessageService extends ChangeNotifier {
                 think: _settingsService.thinkingModeEnabled,
                 autoExecute: _settingsService.autoExecuteActions,
                 supportsToolResult: _settingsService.autoExecuteActions,
+                history: _buildClientHistory(chat),
               );
             }
             continue;
@@ -1079,6 +1125,7 @@ class ChatMessageService extends ChangeNotifier {
       think: _settingsService.thinkingModeEnabled,
       autoExecute: _settingsService.autoExecuteActions,
       supportsToolResult: _settingsService.autoExecuteActions,
+      history: _buildClientHistory(chat),
     );
 
     await _runAiStream(
@@ -1145,6 +1192,7 @@ class ChatMessageService extends ChangeNotifier {
         chat.id,
         think: _settingsService.thinkingModeEnabled,
         autoExecute: _settingsService.autoExecuteActions,
+        history: _buildClientHistory(chat),
       );
     } else {
       stream = _aiService.streamFileResponse(
@@ -1156,6 +1204,7 @@ class ChatMessageService extends ChangeNotifier {
         chatId: chat.id,
         think: _settingsService.thinkingModeEnabled,
         autoExecute: _settingsService.autoExecuteActions,
+        history: _buildClientHistory(chat),
       );
     }
 
@@ -1218,6 +1267,7 @@ class ChatMessageService extends ChangeNotifier {
       chatId: chat.id,
       think: _settingsService.thinkingModeEnabled,
       autoExecute: _settingsService.autoExecuteActions,
+      history: _buildClientHistory(chat),
     );
 
     await _runAiStream(
@@ -1339,6 +1389,7 @@ class ChatMessageService extends ChangeNotifier {
       think: _settingsService.thinkingModeEnabled,
       autoExecute: _settingsService.autoExecuteActions,
       supportsToolResult: _settingsService.autoExecuteActions,
+      history: _buildClientHistory(chat),
     );
 
     await _runAiStream(

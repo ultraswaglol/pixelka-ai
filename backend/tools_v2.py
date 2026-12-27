@@ -748,6 +748,24 @@ def normalize_platform(platform: Optional[str]) -> str:
     return p if p in ALL_PLATFORMS else "android"
 
 
+FALLBACK_UNAVAILABLE_TOOLS: frozenset[str] = frozenset(
+    {
+        "manage_list",
+        "manage_expenses",
+        "create_reminder",
+        "list_reminders",
+        "delete_reminder",
+        "update_reminder",
+        "save_memory",
+        "list_memories",
+        "delete_memory",
+        "search_chats",
+        "search_documents",
+        "read_chat_messages",
+    }
+)
+
+
 def get_tool_label(name: str) -> str:
     return TOOL_LABELS.get(name, f"Инструмент: {name}")
 
@@ -756,6 +774,7 @@ def get_tools_for_route(
     route: str,
     platform: Optional[str] = "android",
     sub_intent: Optional[str] = None,
+    fallback_mode: bool = False,
 ) -> list[dict[str, Any]]:
     norm = normalize_platform(platform)
     if route in ("route_chat", "cloud_chat"):
@@ -776,7 +795,9 @@ def get_tools_for_route(
     return [
         _SCHEMA_BY_NAME[n]
         for n in names
-        if n in _SCHEMA_BY_NAME and norm in TOOL_PLATFORMS.get(n, ALL_PLATFORMS)
+        if n in _SCHEMA_BY_NAME
+        and norm in TOOL_PLATFORMS.get(n, ALL_PLATFORMS)
+        and (not fallback_mode or n not in FALLBACK_UNAVAILABLE_TOOLS)
     ]
 
 
@@ -1512,6 +1533,22 @@ async def execute_tool(
     tz_offset_minutes: Optional[int] = None,
 ) -> tuple[dict[str, Any], str, bool, list[dict[str, Any]]]:
     try:
+        if getattr(db, "is_fallback", False) and name in FALLBACK_UNAVAILABLE_TOOLS:
+            return (
+                {
+                    "ok": False,
+                    "fallback_mode": True,
+                    "error": (
+                        "Основной сервер с базой данных временно на обслуживании, поэтому "
+                        "память, списки, расходы, напоминания и поиск по прошлым чатам сейчас недоступны. "
+                        "Честно и коротко предупреди об этом пользователя."
+                    ),
+                },
+                "Недоступно в резервном режиме",
+                False,
+                [],
+            )
+
         if name in CLIENT_ACTION_TOOLS:
             result, summary, evt = build_client_action(name, arguments, run_id=run_id, call_id=call_id)
             return result, summary, True, [evt]

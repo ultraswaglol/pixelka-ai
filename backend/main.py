@@ -19,6 +19,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+FALLBACK_MODE = os.getenv("FALLBACK_MODE", "").strip().lower() in ("1", "true", "yes")
+FALLBACK_DEGRADED_DETAIL = (
+    "Основной сервер временно недоступен — сейчас работает резервный режим. "
+    "Чат, фото, файлы и голос работают, а память, списки, расходы и напоминания вернутся после восстановления."
+)
+
 try:
     from backend.agent_v2 import (
         build_document_rag_context,
@@ -36,7 +42,10 @@ try:
         verify_file_token,
         verify_internal_bot_token,
     )
-    from backend.db_pg import UnifiedPostgresDB
+    if FALLBACK_MODE:
+        from backend.fallback_db import FallbackInMemoryDB as _DBClass
+    else:
+        from backend.db_pg import UnifiedPostgresDB as _DBClass
     from backend.file_parser import extract_text_from_file
     from backend.rag import (
         RAW_HISTORY_MAX_CHARS,
@@ -44,7 +53,7 @@ try:
         embed_one,
         schedule_document_indexing,
     )
-    from backend.speech import synthesize_speech, transcribe_audio
+    from backend.speech import STT_BACKEND, synthesize_speech, transcribe_audio
     from backend.tools_v2 import (
         GENERATED_DIR,
         get_platform_prompt_hint,
@@ -67,7 +76,10 @@ except ImportError:
         verify_file_token,
         verify_internal_bot_token,
     )
-    from db_pg import UnifiedPostgresDB
+    if FALLBACK_MODE:
+        from fallback_db import FallbackInMemoryDB as _DBClass
+    else:
+        from db_pg import UnifiedPostgresDB as _DBClass
     from file_parser import extract_text_from_file
     from rag import (
         RAW_HISTORY_MAX_CHARS,
@@ -75,7 +87,7 @@ except ImportError:
         embed_one,
         schedule_document_indexing,
     )
-    from speech import synthesize_speech, transcribe_audio
+    from speech import STT_BACKEND, synthesize_speech, transcribe_audio
     from tools_v2 import (
         GENERATED_DIR,
         get_platform_prompt_hint,
@@ -108,9 +120,17 @@ SYSTEM_PROMPT = os.getenv(
     "7. Никогда не давай опасных медицинских или юридических предписаний — в сложных случаях мягко советуй обратиться к врачу или специалисту.",
 )
 
-db = UnifiedPostgresDB()
+FALLBACK_SYSTEM_NOTE = (
+    "\n\n[Резервный режим]: Сейчас основной сервер с базой данных временно недоступен. "
+    "Чат, веб-поиск, погода, курсы валют, фото, файлы, генерация картинок и действия на телефоне работают, "
+    "но долгосрочная память, списки, расходы, напоминания и история других чатов временно недоступны. "
+    "Если пользователь просит запомнить факт или изменить списки/расходы/напоминания, "
+    "честно и коротко предупреди, что функция временно недоступна до восстановления основного сервера, и не притворяйся, что сохранила."
+)
 
-app = FastAPI(title="Pixelka Core API", version="2.0.0")
+db = _DBClass()
+
+app = FastAPI(title="Pixelka Core API", version="2.2.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -118,7 +138,74 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Pixelka-Mode", "X-Pixelka-Degraded"],
 )
+
+
+@app.middleware("http")
+async def _attach_mode_header(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Pixelka-Mode"] = "fallback" if FALLBACK_MODE else "primary"
+    return response
+
+
+def _require_primary_db() -> None:
+    if FALLBACK_MODE:
+        raise HTTPException(
+            status_code=503,
+            detail=FALLBACK_DEGRADED_DETAIL,
+            headers={"X-Pixelka-Mode": "fallback", "X-Pixelka-Degraded": "1"},
+        )
+
+
+def _parse_client_history_json(raw: Optional[str]) -> Optional[list[dict[str, str]]]:
+    if not raw or not raw.strip():
+        return None
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [m for m in parsed if isinstance(m, dict)]
+    except Exception:
+        pass
+    return None
+
+
+def _sanitize_client_history(
+    raw_history: Optional[list[dict[str, Any]]],
+    current_user_text: str = "",
+    max_messages: int = 16,
+    max_chars: int = MAX_HISTORY_CHARS,
+) -> list[dict[str, str]]:
+    if not raw_history:
+        return []
+    cleaned: list[dict[str, str]] = []
+    for item in raw_history[-max_messages * 2 :]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "").strip().lower()
+        if role not in ("user", "assistant"):
+            continue
+        content = str(item.get("content") or "").strip()
+        if not content:
+            continue
+        cleaned.append({"role": role, "content": content[:2500]})
+
+    # Avoid duplicating the current user turn if client included it at the tail
+    cur_norm = current_user_text.strip()
+    if cleaned and cur_norm and cleaned[-1]["role"] == "user" and cleaned[-1]["content"].strip() == cur_norm:
+        cleaned.pop()
+
+    cleaned = cleaned[-max_messages:]
+    out: list[dict[str, str]] = []
+    total = 0
+    for msg in reversed(cleaned):
+        c = msg["content"]
+        if total + len(c) > max_chars and out:
+            break
+        out.append(msg)
+        total += len(c)
+    out.reverse()
+    return out
 
 
 def _gateway_headers() -> dict[str, str]:
@@ -142,10 +229,11 @@ async def _build_messages(
     platform: str = "android",
     auto_execute: bool = False,
     query_text: Optional[str] = None,
+    client_history: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     q_txt = (query_text if query_text is not None else (user_content if isinstance(user_content, str) else "")).strip()
-    # Zero overhead on normal short-memory users: compute query embedding ONLY when >25 memories OR thread has indexed docs
-    need_vec = bool(q_txt) and (
+    # Zero overhead on normal short-memory users (and always skipped in fallback mode)
+    need_vec = (not FALLBACK_MODE) and bool(q_txt) and (
         db.count_memories(account_id) > 25 or db.has_document_chunks(account_id, thread_id)
     )
     q_emb = (
@@ -154,21 +242,24 @@ async def _build_messages(
         else None
     )
 
-    summary_block = build_thread_summary_context(db, account_id, thread_id)
-    memory_block = build_memory_context(db, account_id, query_text=q_txt, query_emb_768=q_emb)
+    summary_block = "" if FALLBACK_MODE else build_thread_summary_context(db, account_id, thread_id)
+    memory_block = "" if FALLBACK_MODE else build_memory_context(db, account_id, query_text=q_txt, query_emb_768=q_emb)
     doc_rag_block = (
         build_document_rag_context(db, account_id, thread_id, q_txt, query_emb_768=q_emb)
-        if db.has_document_chunks(account_id, thread_id)
+        if (not FALLBACK_MODE and db.has_document_chunks(account_id, thread_id))
         else ""
     )
     platform_hint = get_platform_prompt_hint(platform, auto_execute=auto_execute)
     history = db.get_history(
         account_id, thread_id, limit=MAX_HISTORY_MESSAGES, max_chars=MAX_HISTORY_CHARS
     )
+    if not history and client_history:
+        history = _sanitize_client_history(client_history, current_user_text=q_txt)
+    fallback_note = FALLBACK_SYSTEM_NOTE if FALLBACK_MODE else ""
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
-            "content": SYSTEM_PROMPT + platform_hint + summary_block + memory_block + doc_rag_block,
+            "content": SYSTEM_PROMPT + fallback_note + platform_hint + summary_block + memory_block + doc_rag_block,
         }
     ]
     messages.extend(history)
@@ -238,6 +329,7 @@ class ChatRequest(BaseModel):
     autoExecute: bool = False
     supportsToolResult: bool = False
     tzOffsetMinutes: Optional[int] = None
+    history: Optional[list[dict[str, str]]] = None
 
 
 class ToolResultRequest(BaseModel):
@@ -327,7 +419,9 @@ async def health() -> dict[str, Any]:
     return {
         "status": "ok" if (db_ok and gw_ok) else "degraded",
         "service": "pixelka-core",
-        "version": "2.1.0",
+        "version": "2.2.0",
+        "mode": "fallback" if FALLBACK_MODE else "primary",
+        "stt_backend": STT_BACKEND,
         "db_ok": db_ok,
         "gateway_ok": gw_ok,
         "router_enabled": router_enabled,
@@ -359,6 +453,7 @@ async def create_telegram_link_code(
     req: Optional[UserRequest] = None,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, req.userId if req else None, db)
     code = db.create_link_code(ctx["account_id"], ttl_minutes=30)
     return {
@@ -370,6 +465,7 @@ async def create_telegram_link_code(
 
 @app.post("/api/v1/auth/telegram", dependencies=[Depends(verify_internal_bot_token)])
 async def auth_telegram_account(req: TelegramAuthRequest) -> dict[str, Any]:
+    _require_primary_db()
     acc = db.ensure_telegram_account(req.telegram_chat_id)
     token = create_jwt(
         {"sub": acc["account_id"], "telegram_chat_id": req.telegram_chat_id, "purpose": "auth"}
@@ -386,6 +482,7 @@ async def auth_telegram_account(req: TelegramAuthRequest) -> dict[str, Any]:
 
 @app.post("/api/v1/auth/link_telegram", dependencies=[Depends(verify_internal_bot_token)])
 async def link_telegram_account(req: LinkTelegramRequest) -> dict[str, Any]:
+    _require_primary_db()
     res = db.link_telegram_by_code(req.code, req.telegram_chat_id)
     if not res.get("ok"):
         raise HTTPException(status_code=400, detail="Код недействителен или истёк.")
@@ -394,6 +491,7 @@ async def link_telegram_account(req: LinkTelegramRequest) -> dict[str, Any]:
 
 @app.post("/api/v1/auth/telegram_login_code", dependencies=[Depends(verify_internal_bot_token)])
 async def create_telegram_login_code(req: TelegramAuthRequest) -> dict[str, Any]:
+    _require_primary_db()
     code = db.create_login_code(req.telegram_chat_id, ttl_minutes=10)
     return {
         "code": code,
@@ -403,6 +501,7 @@ async def create_telegram_login_code(req: TelegramAuthRequest) -> dict[str, Any]
 
 @app.post("/api/v1/auth/login_by_code")
 async def login_by_telegram_code(req: LoginByTelegramCodeRequest, request: Request) -> dict[str, Any]:
+    _require_primary_db()
     ip = get_client_ip(request)
     rate_limiter.check(f"login_code_ip:{ip}", limit=10, window_sec=60)
     acc = db.consume_login_code(req.code)
@@ -435,6 +534,7 @@ async def delete_user_account(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, None, db)
     return db.delete_account(ctx["account_id"])
 
@@ -450,7 +550,12 @@ async def chat_stream(
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     platform = normalize_platform(req.platform)
     messages, history = await _build_messages(
-        ctx["account_id"], req.chatId, req.text, platform=platform, auto_execute=req.autoExecute
+        ctx["account_id"],
+        req.chatId,
+        req.text,
+        platform=platform,
+        auto_execute=req.autoExecute,
+        client_history=req.history,
     )
     return StreamingResponse(
         run_agent_stream(
@@ -485,7 +590,12 @@ async def chat_sync(
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     platform = normalize_platform(req.platform)
     messages, history = await _build_messages(
-        ctx["account_id"], req.chatId, req.text, platform=platform, auto_execute=req.autoExecute
+        ctx["account_id"],
+        req.chatId,
+        req.text,
+        platform=platform,
+        auto_execute=req.autoExecute,
+        client_history=req.history,
     )
     parts: list[str] = []
     client_actions: list[dict[str, Any]] = []
@@ -582,6 +692,7 @@ async def chat_file_stream(
     think: bool = Form(default=False),
     platform: str = Form(default="android"),
     autoExecute: bool = Form(default=False),
+    history: Optional[str] = Form(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> StreamingResponse:
     ctx = resolve_auth_context(request, authorization, userId, db)
@@ -610,22 +721,24 @@ async def chat_file_stream(
     history_entry = f"[Файл: {filename}]\n{preview}\n\nЗапрос: {user_prompt}"
 
     # Index full document into pixelka_document_chunks (EmbeddingGemma) in background for future RAG questions!
-    schedule_document_indexing(
-        db, GATEWAY_BASE_URL, _gateway_headers(), ctx["account_id"], chatId, filename, extracted_text
-    )
+    if not FALLBACK_MODE:
+        schedule_document_indexing(
+            db, GATEWAY_BASE_URL, _gateway_headers(), ctx["account_id"], chatId, filename, extracted_text
+        )
 
-    messages, history = await _build_messages(
+    messages, chat_history = await _build_messages(
         ctx["account_id"],
         chatId,
         full_user_content,
         platform=norm_platform,
         auto_execute=autoExecute,
         query_text=user_prompt,
+        client_history=_parse_client_history_json(history),
     )
     return StreamingResponse(
         run_agent_stream(
             messages=messages,
-            history=history,
+            history=chat_history,
             user_text="",
             history_user_text=history_entry,
             account_id=ctx["account_id"],
@@ -654,6 +767,7 @@ async def vision_stream(
     think: bool = Form(default=False),
     platform: str = Form(default="android"),
     autoExecute: bool = Form(default=False),
+    history: Optional[str] = Form(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> StreamingResponse:
     ctx = resolve_auth_context(request, authorization, userId, db)
@@ -665,13 +779,19 @@ async def vision_stream(
         raise HTTPException(status_code=413, detail="Изображение превышает 20 МБ.")
 
     content, user_prompt = _prepare_vision_input(image_bytes, file.content_type, prompt)
-    messages, history = await _build_messages(
-        ctx["account_id"], chatId, content, platform=norm_platform, auto_execute=autoExecute, query_text=user_prompt
+    messages, chat_history = await _build_messages(
+        ctx["account_id"],
+        chatId,
+        content,
+        platform=norm_platform,
+        auto_execute=autoExecute,
+        query_text=user_prompt,
+        client_history=_parse_client_history_json(history),
     )
     return StreamingResponse(
         run_agent_stream(
             messages=messages,
-            history=history,
+            history=chat_history,
             user_text=user_prompt,
             history_user_text=f"[Изображение] {user_prompt}",
             account_id=ctx["account_id"],
@@ -765,6 +885,7 @@ async def get_my_memories(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, None, db)
     return {"memories": db.get_memories(ctx["account_id"], limit=100)}
 
@@ -775,6 +896,7 @@ async def add_my_memory(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     content = req.content.strip()
     if not content:
@@ -791,6 +913,7 @@ async def get_user_memories(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, user_id, db)
     return {"memories": db.get_memories(ctx["account_id"], limit=100)}
 
@@ -802,6 +925,7 @@ async def create_user_memory(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, user_id, db)
     content = req.content.strip()
     if not content:
@@ -820,6 +944,7 @@ async def update_user_memory(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, user_id, db)
     content = req.content.strip()
     if not content:
@@ -838,6 +963,7 @@ async def remove_user_memory(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, bool]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, user_id, db)
     return {"deleted": db.delete_memory(ctx["account_id"], memory_id)}
 
@@ -850,6 +976,7 @@ async def get_all_list_names(
     userId: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, userId, db)
     return {"lists": db.get_list_names(ctx["account_id"])}
 
@@ -861,6 +988,7 @@ async def get_list(
     userId: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, userId, db)
     return db.manage_list(ctx["account_id"], "show", list_name=list_name)
 
@@ -871,6 +999,7 @@ async def post_list_action(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     return db.manage_list(
         ctx["account_id"],
@@ -889,6 +1018,7 @@ async def get_expenses_summary(
     userId: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, userId, db)
     summary = db.manage_expenses(ctx["account_id"], "summary", category=category, period_days=period_days)
     recent = db.manage_expenses(ctx["account_id"], "list", period_days=period_days)
@@ -902,6 +1032,7 @@ async def post_expense_action(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     return db.manage_expenses(
         ctx["account_id"],
@@ -920,6 +1051,7 @@ async def remove_expense(
     userId: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, bool]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, userId, db)
     return {"deleted": db.delete_expense(ctx["account_id"], expense_id)}
 
@@ -930,6 +1062,7 @@ async def get_reminders(
     userId: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, userId, db)
     return {"reminders": db.list_reminders(ctx["account_id"])}
 
@@ -940,6 +1073,7 @@ async def create_reminder_rest(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     when_utc: Optional[datetime] = None
     if req.when_iso and req.when_iso.strip():
@@ -989,6 +1123,7 @@ async def remove_reminder(
     userId: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, bool]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, userId, db)
     return {"deleted": db.delete_reminder(ctx["account_id"], reminder_id)}
 
@@ -1094,6 +1229,7 @@ async def create_user(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
+    _require_primary_db()
     ctx = resolve_auth_context(request, authorization, req.userId, db)
     code = db.create_link_code(ctx["account_id"], ttl_minutes=30)
     token = create_jwt({"sub": ctx["account_id"], "purpose": "auth"})

@@ -188,6 +188,8 @@ def _save_turn_and_schedule_bg(
     assistant_text: str,
 ) -> None:
     created = db.save_turn(account_id, thread_id, user_text, assistant_text)
+    if getattr(db, "is_fallback", False):
+        return
     if created:
         schedule_message_embeddings(db, gateway_base_url, gateway_headers, created)
     schedule_rolling_summary(db, gateway_base_url, gateway_headers, account_id, thread_id)
@@ -878,7 +880,7 @@ async def _run_cloud_loop(
 
 
 def _schedule_router_log(db: Any, **kwargs: Any) -> None:
-    if not hasattr(db, "log_router_decision"):
+    if getattr(db, "is_fallback", False) or not hasattr(db, "log_router_decision"):
         return
     import asyncio
 
@@ -914,21 +916,29 @@ async def run_agent_stream(
     tz_offset_minutes: Optional[int] = None,
 ) -> AsyncGenerator[str, None]:
     norm_platform = normalize_platform(platform)
+    is_fallback = bool(getattr(db, "is_fallback", False))
     eff_tz_min = tz_offset_minutes if tz_offset_minutes is not None else (DEFAULT_TZ_OFFSET * 60)
 
     # 1. Vision requests go straight to studio/vision (no Layer-0 text router)
     if is_vision:
         low_p = (user_text or "").lower()
-        needs_vision_tools = bool(
+        needs_vision_tools = (not is_fallback) and bool(
             re.search(r"(запиш|добав|сохран|расход|чек|список|запомн|потрат)", low_p)
         )
         tools = (
-            get_tools_for_route("route_lists_expenses", norm_platform)
-            + get_tools_for_route("route_memory", norm_platform)
+            get_tools_for_route("route_lists_expenses", norm_platform, fallback_mode=is_fallback)
+            + get_tools_for_route("route_memory", norm_platform, fallback_mode=is_fallback)
             if needs_vision_tools
             else []
         )
-        yield _sse({"type": "meta", "route": "vision", "fast_path": False, "model": "studio/vision", "tools_count": len(tools)})
+        yield _sse({
+            "type": "meta",
+            "route": "vision",
+            "fast_path": False,
+            "model": "studio/vision",
+            "tools_count": len(tools),
+            "mode": "fallback" if is_fallback else "primary",
+        })
         async for chunk in _run_cloud_loop(
             working_messages=list(messages),
             model="studio/vision",
@@ -957,7 +967,7 @@ async def run_agent_stream(
     escalated_reason: Optional[str] = None
     router_called = False
 
-    if enable_router and user_text.strip():
+    if enable_router and not is_fallback and user_text.strip():
         router_called = True
         t0 = time.monotonic()
         r = await _call_layer0_router(gateway_base_url, gateway_headers, user_text, history)
@@ -1153,7 +1163,7 @@ async def run_agent_stream(
                     route = "route_multi"
 
     # 3. Cloud execution via studio_ai_gateway v2 with narrow tool subset
-    tools = get_tools_for_route(route, norm_platform, sub_intent=sub_intent)
+    tools = get_tools_for_route(route, norm_platform, sub_intent=sub_intent, fallback_mode=is_fallback)
     cloud_model = "studio/agent_tools" if tools else "studio/chat"
 
     yield _sse(
@@ -1165,6 +1175,7 @@ async def run_agent_stream(
             "router_ms": router_ms,
             "model": cloud_model,
             "tools_count": len(tools),
+            "mode": "fallback" if is_fallback else "primary",
         }
     )
 

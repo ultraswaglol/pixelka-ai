@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:ai_chat/src/config/app_config.dart';
+import 'package:ai_chat/src/data/services/api_endpoint_manager.dart';
 import 'package:ai_chat/src/data/services/auth_service.dart';
 import 'package:ai_chat/src/data/services/notification_service.dart';
 import 'package:flutter/foundation.dart';
@@ -184,26 +185,46 @@ class OrganizerService {
   }
 
   Future<http.Response> _withAuthRetry(
-    Future<http.Response> Function(Map<String, String> headers) run, {
+    Uri primaryUri,
+    Future<http.Response> Function(Uri uri, Map<String, String> headers) run, {
     bool jsonBody = false,
   }) async {
-    var resp = await run(await _headers(jsonBody: jsonBody)).timeout(_timeout);
+    Future<http.Response> exec(Map<String, String> headers) {
+      return ApiEndpointManager.instance.runHttp(
+        (uri) => run(uri, headers),
+        primaryUri,
+        primaryTimeout: _timeout,
+        fallbackTimeout: _timeout,
+      );
+    }
+
+    var resp = await exec(await _headers(jsonBody: jsonBody));
     if (resp.statusCode == 401) {
-      resp = await run(
-        await _headers(jsonBody: jsonBody, forceRefresh: true),
-      ).timeout(_timeout);
+      resp = await exec(await _headers(jsonBody: jsonBody, forceRefresh: true));
     }
     return resp;
+  }
+
+  String _errorDetail(http.Response resp, String fallbackLabel) {
+    try {
+      final decoded = json.decode(resp.body);
+      if (decoded is Map && decoded['detail'] != null) {
+        final detail = decoded['detail'].toString().trim();
+        if (detail.isNotEmpty) return detail;
+      }
+    } catch (_) {}
+    return '$fallbackLabel (${resp.statusCode})';
   }
 
   // -------------------- Lists --------------------
 
   Future<List<ListSummary>> fetchListNames() async {
     final resp = await _withAuthRetry(
-      (h) => http.get(Uri.parse(AppConfig.listsAllUrl), headers: h),
+      Uri.parse(AppConfig.listsAllUrl),
+      (uri, h) => http.get(uri, headers: h),
     );
     if (resp.statusCode != 200) {
-      throw Exception('Ошибка загрузки списков (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Ошибка загрузки списков'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     return (data['lists'] as List? ?? [])
@@ -215,9 +236,9 @@ class OrganizerService {
   Future<List<SmartListItem>> fetchListItems(String listName) async {
     final uri = Uri.parse(AppConfig.listsUrl)
         .replace(queryParameters: {'list_name': listName});
-    final resp = await _withAuthRetry((h) => http.get(uri, headers: h));
+    final resp = await _withAuthRetry(uri, (u, h) => http.get(u, headers: h));
     if (resp.statusCode != 200) {
-      throw Exception('Ошибка загрузки списка (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Ошибка загрузки списка'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     return (data['items'] as List? ?? [])
@@ -231,8 +252,9 @@ class OrganizerService {
     List<String> items,
   ) async {
     final resp = await _withAuthRetry(
-      (h) => http.post(
-        Uri.parse(AppConfig.listsUrl),
+      Uri.parse(AppConfig.listsUrl),
+      (u, h) => http.post(
+        u,
         headers: h,
         body: json.encode({
           'action': 'add',
@@ -243,7 +265,7 @@ class OrganizerService {
       jsonBody: true,
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось добавить (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось добавить'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     return (data['items'] as List? ?? [])
@@ -257,8 +279,9 @@ class OrganizerService {
     int itemId,
   ) async {
     final resp = await _withAuthRetry(
-      (h) => http.post(
-        Uri.parse(AppConfig.listsUrl),
+      Uri.parse(AppConfig.listsUrl),
+      (u, h) => http.post(
+        u,
         headers: h,
         body: json.encode({
           'action': 'toggle_id',
@@ -269,7 +292,7 @@ class OrganizerService {
       jsonBody: true,
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось обновить (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось обновить'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     return (data['items'] as List? ?? [])
@@ -283,8 +306,9 @@ class OrganizerService {
     int itemId,
   ) async {
     final resp = await _withAuthRetry(
-      (h) => http.post(
-        Uri.parse(AppConfig.listsUrl),
+      Uri.parse(AppConfig.listsUrl),
+      (u, h) => http.post(
+        u,
         headers: h,
         body: json.encode({
           'action': 'remove_id',
@@ -295,7 +319,7 @@ class OrganizerService {
       jsonBody: true,
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось удалить (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось удалить'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     return (data['items'] as List? ?? [])
@@ -306,8 +330,9 @@ class OrganizerService {
 
   Future<List<SmartListItem>> clearDoneItems(String listName) async {
     final resp = await _withAuthRetry(
-      (h) => http.post(
-        Uri.parse(AppConfig.listsUrl),
+      Uri.parse(AppConfig.listsUrl),
+      (u, h) => http.post(
+        u,
         headers: h,
         body: json.encode({
           'action': 'clear_done',
@@ -317,7 +342,7 @@ class OrganizerService {
       jsonBody: true,
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось очистить (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось очистить'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     return (data['items'] as List? ?? [])
@@ -331,9 +356,9 @@ class OrganizerService {
   Future<ExpensesOverview> fetchExpenses({int periodDays = 30}) async {
     final uri = Uri.parse(AppConfig.expensesUrl)
         .replace(queryParameters: {'period_days': periodDays.toString()});
-    final resp = await _withAuthRetry((h) => http.get(uri, headers: h));
+    final resp = await _withAuthRetry(uri, (u, h) => http.get(u, headers: h));
     if (resp.statusCode != 200) {
-      throw Exception('Ошибка загрузки расходов (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Ошибка загрузки расходов'));
     }
     return ExpensesOverview.fromJson(
       json.decode(resp.body) as Map<String, dynamic>,
@@ -346,8 +371,9 @@ class OrganizerService {
     String? note,
   }) async {
     final resp = await _withAuthRetry(
-      (h) => http.post(
-        Uri.parse(AppConfig.expensesUrl),
+      Uri.parse(AppConfig.expensesUrl),
+      (u, h) => http.post(
+        u,
         headers: h,
         body: json.encode({
           'action': 'add',
@@ -359,19 +385,17 @@ class OrganizerService {
       jsonBody: true,
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось записать расход (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось записать расход'));
     }
   }
 
   Future<void> deleteExpense(int expenseId) async {
     final resp = await _withAuthRetry(
-      (h) => http.delete(
-        Uri.parse('${AppConfig.expensesUrl}/$expenseId'),
-        headers: h,
-      ),
+      Uri.parse('${AppConfig.expensesUrl}/$expenseId'),
+      (u, h) => http.delete(u, headers: h),
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось удалить расход (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось удалить расход'));
     }
   }
 
@@ -379,10 +403,11 @@ class OrganizerService {
 
   Future<List<ReminderItem>> fetchReminders({bool syncLocal = true}) async {
     final resp = await _withAuthRetry(
-      (h) => http.get(Uri.parse(AppConfig.remindersUrl), headers: h),
+      Uri.parse(AppConfig.remindersUrl),
+      (u, h) => http.get(u, headers: h),
     );
     if (resp.statusCode != 200) {
-      throw Exception('Ошибка загрузки напоминаний (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Ошибка загрузки напоминаний'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     final list = (data['reminders'] as List? ?? [])
@@ -415,8 +440,9 @@ class OrganizerService {
     String? recurrence,
   }) async {
     final resp = await _withAuthRetry(
-      (h) => http.post(
-        Uri.parse(AppConfig.remindersUrl),
+      Uri.parse(AppConfig.remindersUrl),
+      (u, h) => http.post(
+        u,
         headers: h,
         body: json.encode({
           'text': text.trim(),
@@ -429,7 +455,7 @@ class OrganizerService {
       jsonBody: true,
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось создать напоминание (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось создать напоминание'));
     }
     final data = json.decode(resp.body) as Map<String, dynamic>;
     final item = ReminderItem.fromJson(
@@ -447,13 +473,11 @@ class OrganizerService {
 
   Future<void> deleteReminder(int reminderId) async {
     final resp = await _withAuthRetry(
-      (h) => http.delete(
-        Uri.parse('${AppConfig.remindersUrl}/$reminderId'),
-        headers: h,
-      ),
+      Uri.parse('${AppConfig.remindersUrl}/$reminderId'),
+      (u, h) => http.delete(u, headers: h),
     );
     if (resp.statusCode != 200) {
-      throw Exception('Не удалось удалить напоминание (${resp.statusCode})');
+      throw Exception(_errorDetail(resp, 'Не удалось удалить напоминание'));
     }
     await NotificationService().cancelReminder(reminderId);
   }
