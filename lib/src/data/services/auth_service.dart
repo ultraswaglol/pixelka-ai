@@ -100,6 +100,10 @@ class AuthService extends ChangeNotifier {
       await ensureJwtAuthenticated(forceRefresh: _activeJwt == null);
     }
 
+    if (_activeJwt != null && _activeJwt!.isNotEmpty) {
+      PushService().registerCurrentToken(accountId: _accountId);
+    }
+
     _connectionCode = await _storage.read(key: _keyConnectionCode);
     if (isNewUser ||
         _connectionCode == null ||
