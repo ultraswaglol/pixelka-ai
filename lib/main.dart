@@ -4,6 +4,7 @@ import 'package:ai_chat/src/data/services/analytics_service.dart';
 import 'package:ai_chat/src/data/services/notification_service.dart';
 import 'package:ai_chat/src/data/services/push_service.dart';
 import 'package:ai_chat/src/data/services/quota_service.dart';
+import 'package:cross_promo_kit/cross_promo_kit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -98,6 +99,18 @@ Future<void> main() async {
 
     if (isMobile) {
       await PixelkaAdManager.instance.initialize();
+    }
+
+    if (isMobile) {
+      CrossPromoClient.instance.initialize(
+        CrossPromoConfig(
+          supabaseUrl: 'https://ibdjlrqwifkizeysfbao.supabase.co',
+          supabaseAnonKey:
+              'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImliZGpscnF3aWZraXpleXNmYmFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2NjY2MjEsImV4cCI6MjEwNzI0MjYyMX0.XPhKUSonB2LqoF2ZEtfN9DjvMQOwHgLYYHo0qU98DxM',
+          appKey: 'pixelka_ai',
+          store: PromoStore.fromEnvironment(fallback: PromoStore.rustore),
+        ),
+      );
     }
 
     if (isMobile) {

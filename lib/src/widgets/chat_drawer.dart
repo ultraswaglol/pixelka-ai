@@ -1,6 +1,7 @@
 import 'package:ai_chat/l10n/app_localizations.dart';
 import 'package:ai_chat/src/models/chat_session.dart';
 import 'package:ai_chat/src/widgets/obsidian_surface.dart';
+import 'package:cross_promo_kit/cross_promo_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ChatDrawer extends StatelessWidget {
@@ -177,6 +178,13 @@ class ChatDrawer extends StatelessWidget {
                     ),
                   );
                 },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+              child: CrossPromoSlot(
+                placementKey: 'chat_drawer',
+                theme: CrossPromoTheme.fromContext(context),
               ),
             ),
           ],

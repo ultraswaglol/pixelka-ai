@@ -1,7 +1,7 @@
 name: ai_chat
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.10+11
+version: 2.0.0+12
 
 environment:
   sdk: ^3.11.0
@@ -47,6 +47,8 @@ dependencies:
   yandex_mobileads: ^8.8.0
   appmetrica_plugin: ^5.0.0
   decimal: ^3.2.4
+  cross_promo_kit:
+    path: ../cross_promo_kit
   flutter_local_notifications: ^23.2.0
   firebase_core: ^3.13.0
   firebase_messaging: ^15.2.5
